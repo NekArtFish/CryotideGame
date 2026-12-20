@@ -278,6 +278,12 @@ GameObject:
   - component: {fileID: 301457832}
   - component: {fileID: 301457833}
   - component: {fileID: 301457834}
+  - component: {fileID: 301457835}
+  - component: {fileID: 301457837}
+  - component: {fileID: 301457836}
+  - component: {fileID: 301457838}
+  - component: {fileID: 301457839}
+  - component: {fileID: 301457840}
   m_Layer: 0
   m_Name: PlayerTurret
   m_TagString: Player
@@ -395,8 +401,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAutoShooter
   bulletPrefab: {fileID: 7091388289794821980, guid: 714091409eb7cd2478d492f01a0b745c, type: 3}
   modelRoot: {fileID: 0}
-  fireRate: 2
-  range: 20
 --- !u!114 &301457833
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -426,6 +430,110 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   moveSpeed: 7
   arenaLimit: 23
+--- !u!114 &301457835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cb8b786847628f43ab06ae08a7e6caa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
+  moveSpeed: 7
+  baseDamage: 35
+  bulletSpeed: 45
+  fireRate: 4.5
+  attackRange: 22
+  critChance: 15
+  critMultiplier: 2
+  activeElement: 0
+  fireDamageBonus: 0
+  cryoDamageBonus: 0
+  toxicDamageBonus: 0
+  lightningDamageBonus: 0
+--- !u!114 &301457836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5ce28ed14995bb40bd44c2298ba19a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkills
+  bulletPrefab: {fileID: 7091388289794821980, guid: 714091409eb7cd2478d492f01a0b745c, type: 3}
+  volleyCooldown: 4
+  dashCooldown: 5
+  ultimateCooldown: 12
+--- !u!114 &301457837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3f569907a85d6e43861dd20b54fc662, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CoreOverheatSystem
+  currentHeat: 0
+  maxHeat: 100
+  coreRank: 1
+  maxCoreRank: 6
+  blastRadius: 8
+--- !u!114 &301457838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05365c94b43623b40be6f01e5b64dd69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatLevelSystem
+  level: 1
+  currentXp: 0
+  xpToNextLevel: 100
+  skillPoints: 0
+  barrelTier: 1
+  reactorTier: 1
+  elementTier: 1
+--- !u!114 &301457839
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50b5c1b2643bbe0488a8b13376a52213, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceInventory
+  titaniumOre: 0
+  quartzRaw: 0
+  etheriumIsotope: 0
+  magnetRadius: 6.5
+--- !u!114 &301457840
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301457827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e38eebcbd76fbb4f937d0ec668cb815, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OutpostBaseUI
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0

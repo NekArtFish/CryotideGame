@@ -29,13 +29,12 @@ public class SectorBoss : MonoBehaviour
     {
         if (bugScript != null && bugScript.hp <= 0 && PlayerHealth.Instance != null && !PlayerHealth.Instance.isDead)
         {
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 10; i++)
             {
-                Vector3 offset = new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f));
+                Vector3 offset = new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f));
                 OreDrop.SpawnRandomOre(transform.position + offset, 10);
             }
-            isVictory = true;
-            Time.timeScale = 0f;
+            ExtractionPod.SpawnPod(Vector3.zero);
         }
         if (Instance == this) Instance = null;
     }

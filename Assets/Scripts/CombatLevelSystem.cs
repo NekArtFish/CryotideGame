@@ -9,9 +9,9 @@ public class CombatLevelSystem : MonoBehaviour
     public int xpToNextLevel = 100;
     public int skillPoints = 0;
 
-    public int barrelTier = 1;    // [1] Ствол (+1 снаряд каждые 2 ур., макс 5)
-    public int reactorTier = 1;   // [2] Реактор (+20% скорострельность, макс 5)
-    public int elementTier = 1;   // [3] Стихия (+25% стихийный и крит урон, макс 5)
+    public int barrelTier = 1;
+    public int reactorTier = 1;
+    public int elementTier = 1;
 
     void Awake() => Instance = this;
 
@@ -25,6 +25,10 @@ public class CombatLevelSystem : MonoBehaviour
             {
                 barrelTier++;
                 skillPoints--;
+                if (PlayerStats.Instance != null && (barrelTier == 3 || barrelTier == 5))
+                {
+                    PlayerStats.Instance.baseDamage = Mathf.RoundToInt(PlayerStats.Instance.baseDamage * 1.2f);
+                }
                 DamagePopup.CreateText(transform.position, "СТВОЛ УР." + barrelTier, Color.cyan);
             }
             else if (Input.GetKeyDown(KeyCode.Alpha2) && reactorTier < 5)
@@ -92,12 +96,13 @@ public class CombatLevelSystem : MonoBehaviour
 
     public int GetExtraProjectiles()
     {
-        return (barrelTier - 1) / 2; // 1-2 ур = 1 пуля, 3-4 ур = 2 пули, 5 ур = 3 пули
+        return barrelTier / 2;
     }
 
     void OnGUI()
     {
         if (PlayerHealth.Instance != null && PlayerHealth.Instance.isDead) return;
+        if (OutpostBaseUI.isBaseOpen) return;
 
         float barW = 420f;
         float x = (Screen.width - barW) / 2f;
@@ -112,13 +117,12 @@ public class CombatLevelSystem : MonoBehaviour
         xpStyle.normal.textColor = Color.white;
         GUI.Label(new Rect(x, 15f, barW, 24f), "УРОВЕНЬ БОЯ: " + level + "   (" + currentXp + " / " + xpToNextLevel + " XP)", xpStyle);
 
-                bool canUpgrade = barrelTier < 5 || reactorTier < 5 || elementTier < 5;
+        bool canUpgrade = barrelTier < 5 || reactorTier < 5 || elementTier < 5;
         if (skillPoints > 0 && canUpgrade)
-
         {
-            GUIStyle upStyle = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            GUIStyle upStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             upStyle.normal.textColor = Color.yellow;
-            GUI.Label(new Rect(x - 80f, 44f, barW + 160f, 30f), "ДОСТУПНО УЛУЧШЕНИЕ (" + skillPoints + "):  [1] Ствол (" + barrelTier + "/5)   [2] Реактор (" + reactorTier + "/5)   [3] Стихия (" + elementTier + "/5)", upStyle);
+            GUI.Label(new Rect(Screen.width / 2f - 380f, 44f, 760f, 26f), "ОЧКИ (" + skillPoints + "):  [1] Ствол (" + barrelTier + "/5)   [2] Реактор (" + reactorTier + "/5)   [3] Стихия (" + elementTier + "/5)", upStyle);
         }
     }
 }

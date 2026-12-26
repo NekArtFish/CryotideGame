@@ -6,13 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/MainMenu.unity
-    guid: 80a91bf94022c2f449810a4635fff414
+    path: Assets/_Cryotide25D/Scenes/Shelter_25D.unity
+    guid: 286095be34835a1448275d2bc7c913f8
   - enabled: 1
-    path: Assets/Scenes/OutpostBase.unity
-    guid: 78d9eec0d96aefb49a26b4c086382211
-  - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/_Cryotide25D/Scenes/Sector_B7.unity
+    guid: b5c8c251fac1dc049aebbcd1fdac4b00
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

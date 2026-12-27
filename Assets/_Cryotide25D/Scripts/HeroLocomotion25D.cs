@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль 1: Контроллер 2.5D-движения Киры (нагрузка от веса рюкзака, волочение тела стоя/сидя и лестницы).
+/// Модуль 1: Контроллер 2.5D-движения Киры (WASD + управление одной мышкой Point & Click, нагрузка веса и лестницы).
 /// </summary>
 public class HeroLocomotion25D : MonoBehaviour
 {
@@ -23,11 +23,16 @@ public class HeroLocomotion25D : MonoBehaviour
     private Transform visualModel;
     private CapsuleCollider bodyCollider;
     private HeroSprintAndNoiseModule sprintModule;
+    private PointAndClickNavigator mouseNav;
     private bool isOnBackLane, isJumping, landInCrouch;
     private float verticalVelocity, lungeVelocityX, rollTimer, ledgeHangTimer, hackJumpCooldown, fallPeakY;
     private Vector3 ledgeTargetPos;
 
-    void Awake() => sprintModule = GetComponent<HeroSprintAndNoiseModule>() ?? gameObject.AddComponent<HeroSprintAndNoiseModule>();
+    void Awake()
+    {
+        sprintModule = GetComponent<HeroSprintAndNoiseModule>() ?? gameObject.AddComponent<HeroSprintAndNoiseModule>();
+        mouseNav = GetComponent<PointAndClickNavigator>() ?? gameObject.AddComponent<PointAndClickNavigator>();
+    }
 
     void Start()
     {
@@ -58,6 +63,37 @@ public class HeroLocomotion25D : MonoBehaviour
             SetCrouch(!IsCrouching);
 
         float inputZ = Input.GetAxisRaw("Vertical");
+        float inputX = Input.GetAxisRaw("Horizontal");
+        bool mouseSprint = false;
+
+        if (Mathf.Abs(inputX) < 0.05f && Mathf.Abs(inputZ) < 0.05f && mouseNav != null && mouseNav.HasMoveTarget)
+        {
+            Vector3 tgt = mouseNav.MoveTarget;
+            bool needUpper = tgt.y > 2.2f;
+            bool onUpper = pos.y > 2.2f;
+            float dx = tgt.x - pos.x;
+
+            if (needUpper != onUpper)
+            {
+                float stairEntryX = onUpper ? 11.5f : 6.5f;
+                if (Mathf.Abs(pos.x - stairEntryX) > 0.75f && ((onUpper && pos.x > 11.5f) || (!onUpper && 6.5f > pos.x)))
+                    dx = stairEntryX - pos.x;
+                inputZ = 1f;
+            }
+            else inputZ = mouseNav.WantBackLaneCrouch ? 1f : -1f;
+
+            if (Mathf.Abs(dx) > 0.28f)
+            {
+                inputX = Mathf.Sign(dx);
+                mouseSprint = mouseNav.WantSprint;
+            }
+            else
+            {
+                if (mouseNav.WantBackLaneCrouch && !IsCrouching) SetCrouch(true);
+                mouseNav.CancelNavigation();
+            }
+        }
+
         if (inputZ > 0.2f) isOnBackLane = true;
         else if (-0.2f > inputZ) isOnBackLane = false;
 
@@ -65,20 +101,17 @@ public class HeroLocomotion25D : MonoBehaviour
         if (!HeroPhysicsProbes25D.IsBlockedAt(transform, new Vector3(pos.x, pos.y, nextZ), IsCrouching)) pos.z = nextZ;
         IsHiddenInShadow = (isOnBackLane && 0.08f > Mathf.Abs(pos.z - backLaneZ) && IsCrouching);
 
-        float inputX = Input.GetAxisRaw("Horizontal");
         float faceDir = Mathf.Abs(inputX) > 0.05f ? Mathf.Sign(inputX) : (transform.forward.x >= 0f ? 1f : -1f);
         if (Mathf.Abs(inputX) > 0.05f && rollTimer <= 0f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, (inputX > 0f ? 90f : -90f) + modelYawOffset, 0f), Time.deltaTime * 20f);
 
         float curWeight = StormAndWeightSystem.Instance != null ? StormAndWeightSystem.Instance.CurrentWeight : 0f;
         float weightMult = Mathf.Lerp(1.0f, 0.35f, Mathf.Clamp01(curWeight / 25f));
-        float sprintMult = sprintModule != null ? sprintModule.GetSpeedMultiplier(inputX) : 1f;
+        float sprintMult = mouseSprint ? 1.45f : (sprintModule != null ? sprintModule.GetSpeedMultiplier(inputX) : 1f);
 
-        float speed;
-        if (SectorParanoiaAndBodies.IsDraggingBody)
-            speed = runSpeed * (IsCrouching ? 0.36f : 0.68f) * weightMult;
-        else
-            speed = (IsCrouching ? crouchSpeed : runSpeed * sprintMult) * weightMult;
+        float speed = SectorParanoiaAndBodies.IsDraggingBody
+            ? runSpeed * (IsCrouching ? 0.36f : 0.68f) * weightMult
+            : (IsCrouching ? crouchSpeed : runSpeed * sprintMult) * weightMult;
 
         if (rollTimer > 0f)
         {

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Интерактивные зоны Sector_B7: постоянный тайник на 6 ячеек, гермодверь 2-го этажа (1.2 м) и «Чёрная метка».
+/// Интерактивные зоны Sector_B7: постоянный тайник на 6 ячеек, гермодверь 2-го этажа и полная завеса отсека.
 /// </summary>
 public class SectorB7InteractiveZones : MonoBehaviour
 {
@@ -10,7 +10,7 @@ public class SectorB7InteractiveZones : MonoBehaviour
     private HeroLocomotion25D hero;
     private AegisPatrolEnemy mainDroid;
     private Transform medCabinet, bowCache, upperBulkhead;
-    private Renderer roomFogVeil, secretCrateRend;
+    private Renderer roomFogVeil, secretCrateRend, altExitRend;
     private float compassScanTimer, actionProgress, toastTimer;
     private bool medUsed, bulkheadOpen;
     private string statusToast = "", activeRingCaption = "";
@@ -29,13 +29,16 @@ public class SectorB7InteractiveZones : MonoBehaviour
         bowCache = MakeProp("BowPartsCache_B7", new Vector3(11.2f, 0.45f, 1.35f), new Vector3(0.85f, 0.7f, 0.65f), new Material(unlit) { color = new Color(1f, 0.62f, 0.1f) });
         upperBulkhead = MakeProp("Wall_UpperBulkhead_B7", new Vector3(23.0f, 5.95f, 0.25f), new Vector3(1.2f, 4.4f, 5.2f), new Material(lit) { color = new Color(0.22f, 0.14f, 0.12f) });
 
-        Material fogMat = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.02f, 0.024f, 0.03f, 0.88f) };
-        Transform veil = MakeProp("FogOfWar_UpperRoom", new Vector3(28.0f, 5.8f, -1.35f), new Vector3(9.0f, 3.8f, 0.05f), fogMat);
+        // Завеса закрывает весь правый отсек вместе со шлюзом эвакуации до вскрытия гермодвери!
+        Material fogMat = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.02f, 0.024f, 0.03f, 0.94f) };
+        Transform veil = MakeProp("FogOfWar_UpperRoom", new Vector3(28.6f, 5.95f, -1.45f), new Vector3(11.4f, 4.2f, 0.05f), fogMat);
         Destroy(veil.GetComponent<Collider>());
         roomFogVeil = veil.GetComponent<Renderer>();
 
         var crateObj = GameObject.Find("Aegis_Supply_Crate");
         if (crateObj != null) secretCrateRend = crateObj.GetComponent<Renderer>();
+        var exitObj = GameObject.Find("Exit_Submersible_Alt");
+        if (exitObj != null) altExitRend = exitObj.GetComponent<Renderer>();
 
         if (RaidSummaryOrchestrator.HasBlackMark)
         {
@@ -61,10 +64,11 @@ public class SectorB7InteractiveZones : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Tab)) compassScanTimer = 6.0f;
         if (compassScanTimer > 0f) compassScanTimer -= Time.deltaTime;
 
+        bool revealed = bulkheadOpen || compassScanTimer > 0f;
         if (roomFogVeil != null && !bulkheadOpen)
-            roomFogVeil.material.color = new Color(0.02f, 0.024f, 0.03f, compassScanTimer > 0f ? 0.25f : 0.88f);
-        if (secretCrateRend != null)
-            secretCrateRend.enabled = bulkheadOpen || compassScanTimer > 0f;
+            roomFogVeil.material.color = new Color(0.02f, 0.024f, 0.03f, compassScanTimer > 0f ? 0.25f : 0.94f);
+        if (secretCrateRend != null) secretCrateRend.enabled = revealed;
+        if (altExitRend != null) altExitRend.enabled = revealed;
 
         if (hero == null || TwoPanelLootOverlay.IsOpen) return;
 
@@ -118,7 +122,7 @@ public class SectorB7InteractiveZones : MonoBehaviour
     {
         RadialActionRing.Show(pos, prog, "[E]", col);
         activeRingCaption = caption;
-        activeRingWorldPos = pos + Vector3.up * 0.72f;
+        activeRingWorldPos = pos + Vector3.up * 0.92f;
     }
 
     private void OpenBulkhead(string msg) { bulkheadOpen = true; upperBulkhead?.gameObject.SetActive(false); roomFogVeil?.gameObject.SetActive(false); RadialActionRing.Hide(); ShowToast(msg); }
@@ -137,7 +141,9 @@ public class SectorB7InteractiveZones : MonoBehaviour
             Vector3 cp = Camera.main.WorldToScreenPoint(activeRingWorldPos);
             if (cp.z > 0f)
             {
-                Rect cr = new Rect(cp.x - 165f, Screen.height - cp.y - 14f, 330f, 26f);
+                float boxW = 340f;
+                float clampedX = Mathf.Clamp(cp.x - boxW * 0.5f, 14f, Screen.width - boxW - 14f);
+                Rect cr = new Rect(clampedX, Screen.height - cp.y - 16f, boxW, 26f);
                 GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.96f); GUI.DrawTexture(cr, Texture2D.whiteTexture); GUI.color = Color.white;
                 GUI.Label(cr, activeRingCaption, st);
             }
@@ -148,11 +154,12 @@ public class SectorB7InteractiveZones : MonoBehaviour
             Vector3 sp = Camera.main.WorldToScreenPoint(hero.transform.position + Vector3.up * 2.15f);
             if (sp.z > 0f)
             {
-                Rect r = new Rect(sp.x - 175f, Screen.height - sp.y - 16f, 350f, 28f);
+                float boxW = 350f;
+                float clampedX = Mathf.Clamp(sp.x - boxW * 0.5f, 14f, Screen.width - boxW - 14f);
+                Rect r = new Rect(clampedX, Screen.height - sp.y - 16f, boxW, 28f);
                 GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.96f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
                 GUI.Label(r, statusToast, st);
             }
         }
     }
 }
-

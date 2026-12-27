@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль хакерского терминала «Эгида»: 3 попытки со штрафом за ошибку и выбор протокола (Пацифизм vs Агрессия).
+/// Модуль хакерского терминала «Эгида»: перк Инженера (+зона взлома), клик мышью/Пробел и выбор протокола.
 /// </summary>
 public class HackingTerminal : MonoBehaviour
 {
@@ -13,6 +13,8 @@ public class HackingTerminal : MonoBehaviour
     private int attemptsLeft = 3;
     private float cursorPos, cursorDir = 1f, statusTimer;
     private string hackStatus = "";
+
+    private float ZoneHalfWidth => 0.14f + (CrewRosterState.Active != null ? CrewRosterState.Active.HackZoneBonus * 0.5f : 0f);
 
     void Start() { IsHackingNow = false; hero = FindFirstObjectByType<HeroLocomotion25D>(); }
 
@@ -35,12 +37,7 @@ public class HackingTerminal : MonoBehaviour
             if (cursorPos >= 1f) { cursorPos = 1f; cursorDir = -1f; }
             if (0f >= cursorPos) { cursorPos = 0f; cursorDir = 1f; }
 
-            if (Input.GetKeyDown(KeyCode.Space))
-            {
-                isHacking = false;
-                if (cursorPos >= 0.36f && 0.64f >= cursorPos) choosingProtocol = true;
-                else HandleHackMistake();
-            }
+            if (Input.GetKeyDown(KeyCode.Space)) TryConfirmHack();
         }
         else if (choosingProtocol)
         {
@@ -49,13 +46,21 @@ public class HackingTerminal : MonoBehaviour
         }
     }
 
+    private void TryConfirmHack()
+    {
+        isHacking = false;
+        float half = ZoneHalfWidth;
+        if (cursorPos >= 0.5f - half && 0.5f + half >= cursorPos) choosingProtocol = true;
+        else HandleHackMistake();
+    }
+
     private void HandleHackMistake()
     {
         attemptsLeft--;
         if (attemptsLeft > 0)
         {
             AegisHealthAndAlertHUD.ApplyDamage(8f);
-            isHacking = true; // Продолжаем взлом со следующей попытки со штрафом по HP и скорости!
+            isHacking = true;
             hackStatus = $"⚡ ОШИБКА ДОСТУПА (-8% HP)! Попыток осталось: {attemptsLeft}";
             statusTimer = 1.8f;
         }
@@ -98,7 +103,8 @@ public class HackingTerminal : MonoBehaviour
             Rect r = new Rect(Screen.width * 0.5f - 185, Screen.height - 135, 370, 44);
             GUI.color = isLockedOut ? new Color(0.55f, 0.1f, 0.1f, 0.96f) : new Color(0.08f, 0.28f, 0.38f, 0.96f);
             GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
-            GUI.Label(r, isLockedOut ? "ТЕРМИНАЛ «ЭГИДА» — ЗАБЛОКИРОВАН" : $"ТЕРМИНАЛ «ЭГИДА» (Попыток: {attemptsLeft}/3)\n[E] Подключиться к контуру", st);
+            if (GUI.Button(r, isLockedOut ? "ТЕРМИНАЛ «ЭГИДА» — ЗАБЛОКИРОВАН" : $"ТЕРМИНАЛ «ЭГИДА» (Попыток: {attemptsLeft}/3)\n[E / КЛИК] Подключиться к контуру", st) && !isLockedOut)
+            { isHacking = IsHackingNow = true; cursorPos = 0.05f; }
         }
 
         if (isHacking || choosingProtocol)
@@ -108,11 +114,15 @@ public class HackingTerminal : MonoBehaviour
 
             if (isHacking)
             {
-                GUI.Label(new Rect(win.x, win.y + 10, win.width, 28), $"ВЗЛОМ (Попыток: {attemptsLeft}/3) — Жми [ПРОБЕЛ] в зелёной зоне!", st);
-                GUI.color = new Color(0.18f, 0.22f, 0.26f, 1f); GUI.DrawTexture(new Rect(win.x + 24, win.y + 52, win.width - 48, 28), Texture2D.whiteTexture);
-                GUI.color = new Color(0.18f, 0.85f, 0.42f, 1f); GUI.DrawTexture(new Rect(win.x + 24 + (win.width - 48) * 0.36f, win.y + 52, (win.width - 48) * 0.28f, 28), Texture2D.whiteTexture);
-                GUI.color = new Color(1f, 0.88f, 0.15f, 1f); GUI.DrawTexture(new Rect(win.x + 20 + (win.width - 48) * cursorPos, win.y + 46, 8, 40), Texture2D.whiteTexture);
+                float half = ZoneHalfWidth;
+                float barW = win.width - 48f;
+                GUI.Label(new Rect(win.x, win.y + 10, win.width, 28), $"ВЗЛОМ (Попыток: {attemptsLeft}/3) — [ПРОБЕЛ / КЛИК] в зелёной зоне!", st);
+                Rect barRect = new Rect(win.x + 24, win.y + 52, barW, 28);
+                GUI.color = new Color(0.18f, 0.22f, 0.26f, 1f); GUI.DrawTexture(barRect, Texture2D.whiteTexture);
+                GUI.color = new Color(0.18f, 0.85f, 0.42f, 1f); GUI.DrawTexture(new Rect(win.x + 24 + barW * (0.5f - half), win.y + 52, barW * (half * 2f), 28), Texture2D.whiteTexture);
+                GUI.color = new Color(1f, 0.88f, 0.15f, 1f); GUI.DrawTexture(new Rect(win.x + 20 + barW * cursorPos, win.y + 46, 8, 40), Texture2D.whiteTexture);
                 GUI.color = Color.white;
+                if (GUI.Button(barRect, "", GUIStyle.none)) TryConfirmHack();
             }
             else
             {
@@ -137,4 +147,3 @@ public class HackingTerminal : MonoBehaviour
         }
     }
 }
-

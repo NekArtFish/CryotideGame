@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Интерактивные зоны Sector_B7: постоянный тайник на 6 ячеек, гермодверь 2-го этажа и полная завеса отсека.
+/// Интерактивные зоны Sector_B7: постоянный тайник, перки Медика/Инженера на мед-шкаф и резку гермодвери.
 /// </summary>
 public class SectorB7InteractiveZones : MonoBehaviour
 {
@@ -29,7 +29,6 @@ public class SectorB7InteractiveZones : MonoBehaviour
         bowCache = MakeProp("BowPartsCache_B7", new Vector3(11.2f, 0.45f, 1.35f), new Vector3(0.85f, 0.7f, 0.65f), new Material(unlit) { color = new Color(1f, 0.62f, 0.1f) });
         upperBulkhead = MakeProp("Wall_UpperBulkhead_B7", new Vector3(23.0f, 5.95f, 0.25f), new Vector3(1.2f, 4.4f, 5.2f), new Material(lit) { color = new Color(0.22f, 0.14f, 0.12f) });
 
-        // Завеса закрывает весь правый отсек вместе со шлюзом эвакуации до вскрытия гермодвери!
         Material fogMat = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.02f, 0.024f, 0.03f, 0.94f) };
         Transform veil = MakeProp("FogOfWar_UpperRoom", new Vector3(28.6f, 5.95f, -1.45f), new Vector3(11.4f, 4.2f, 0.05f), fogMat);
         Destroy(veil.GetComponent<Collider>());
@@ -86,9 +85,10 @@ public class SectorB7InteractiveZones : MonoBehaviour
         }
         else if (!medUsed && medCabinet != null && 1.8f > Vector3.Distance(hp, medCabinet.position))
         {
-            ShowRingWithCaption(medCabinet.position, 0f, "💊 МЕД-ШКАФ: СТИМУЛЯТОР (+45% HP)", new Color(0.2f, 1f, 0.55f));
+            float healAmt = Mathf.Round(45f * (CrewRosterState.Active != null ? CrewRosterState.Active.MedHealMult : 1f));
+            ShowRingWithCaption(medCabinet.position, 0f, $"💊 МЕД-ШКАФ: СТИМУЛЯТОР (+{healAmt}% HP)", new Color(0.2f, 1f, 0.55f));
             ringShown = true;
-            if (Input.GetKeyDown(KeyCode.E)) { medUsed = true; AegisHealthAndAlertHUD.ApplyDamage(-45f); medCabinet.GetComponent<Renderer>().material.color = new Color(0.15f, 0.2f, 0.22f); ShowToast("💊 СТИМУЛЯТОР ПРИМЕНЁН: +45% HP"); }
+            if (Input.GetKeyDown(KeyCode.E)) { medUsed = true; AegisHealthAndAlertHUD.ApplyDamage(-healAmt); medCabinet.GetComponent<Renderer>().material.color = new Color(0.15f, 0.2f, 0.22f); ShowToast($"💊 СТИМУЛЯТОР ПРИМЕНЁН: +{healAmt}% HP"); }
         }
         else if (bowCache != null && 1.9f > Vector3.Distance(hp, bowCache.position))
         {
@@ -107,7 +107,8 @@ public class SectorB7InteractiveZones : MonoBehaviour
         }
         else if (!bulkheadOpen && upperBulkhead != null && 2.3f > Mathf.Abs(hp.x - upperBulkhead.position.x) && hp.y > 3.5f)
         {
-            actionProgress = Input.GetKey(KeyCode.E) ? actionProgress + Time.deltaTime : Mathf.Max(0f, actionProgress - Time.deltaTime * 1.5f);
+            float torchMult = CrewRosterState.Active != null ? CrewRosterState.Active.TorchSpeedMult : 1f;
+            actionProgress = Input.GetKey(KeyCode.E) ? actionProgress + Time.deltaTime * torchMult : Mathf.Max(0f, actionProgress - Time.deltaTime * 1.5f);
             float ratio = actionProgress / 2.5f;
             ShowRingWithCaption(new Vector3(upperBulkhead.position.x - 0.65f, hp.y + 0.65f, hp.z), ratio, "🔥 ГЕРМОДВЕРЬ ОТСЕКА (УДЕРЖИВАЙТЕ [E])", new Color(1f, 0.35f, 0.1f));
             ringShown = true;

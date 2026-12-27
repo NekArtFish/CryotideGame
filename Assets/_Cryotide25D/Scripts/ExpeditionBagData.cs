@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Единая модель ячеек личного рюкзака персонажа (6 слотов) и Сундука Склада убежища (12+ слотов).
+/// Единая модель ячеек личного рюкзака персонажа (6–8 слотов по классу) и Сундука Склада убежища.
 /// </summary>
 public static class ExpeditionBagData
 {
@@ -16,14 +16,17 @@ public static class ExpeditionBagData
     }
 
     public static string ActiveCharacterName = "КИРА";
-    public static readonly ItemSlot[] HeroBag = new ItemSlot[6];
+    public static readonly ItemSlot[] HeroBag = new ItemSlot[8];
     public static readonly List<ItemSlot> BaseChest = new List<ItemSlot>(24);
     public static int ChestLevel = 1;
 
+    public static int ActiveBagSlots => CrewRosterState.Active != null ? Mathf.Clamp(CrewRosterState.Active.BagSlots, 4, 8) : 6;
+    public static float ActiveMaxWeight => CrewRosterState.Active != null ? CrewRosterState.Active.MaxWeight : 25f;
     public static int MaxChestSlots => 6 + ChestLevel * 6;
+
     public static float HeroBagWeight
     {
-        get { float w = 0f; for (int i = 0; 6 > i; i++) w += HeroBag[i].kg; return w; }
+        get { float w = 0f; for (int i = 0; ActiveBagSlots > i; i++) w += HeroBag[i].kg; return w; }
     }
     public static float StoredScrapKg
     {
@@ -34,14 +37,15 @@ public static class ExpeditionBagData
     private static void ResetAll()
     {
         ActiveCharacterName = "КИРА";
-        for (int i = 0; 6 > i; i++) HeroBag[i] = default;
+        for (int i = 0; HeroBag.Length > i; i++) HeroBag[i] = default;
         BaseChest.Clear();
         ChestLevel = 1;
     }
 
     public static bool TryAddToHeroBag(ItemSlot item)
     {
-        for (int i = 0; 6 > i; i++)
+        if (HeroBagWeight + item.kg > ActiveMaxWeight + 0.05f) return false;
+        for (int i = 0; ActiveBagSlots > i; i++)
         {
             if (HeroBag[i].IsEmpty)
             {
@@ -57,7 +61,7 @@ public static class ExpeditionBagData
 
     public static void RemoveFromHeroBag(int idx)
     {
-        if (0 > idx || idx >= 6 || HeroBag[idx].IsEmpty) return;
+        if (0 > idx || idx >= HeroBag.Length || HeroBag[idx].IsEmpty) return;
         ItemSlot it = HeroBag[idx];
         RaidSummaryOrchestrator.PendingLootThalassa = Mathf.Max(0f, RaidSummaryOrchestrator.PendingLootThalassa - it.thalassa);
         if (it.arrows > 0) SyzygyBowCombat.CurrentArrows = Mathf.Max(0, SyzygyBowCombat.CurrentArrows - it.arrows);
@@ -65,11 +69,11 @@ public static class ExpeditionBagData
         HeroBag[idx] = default;
     }
 
-    public static void ClearHeroBagOnDeath() { for (int i = 0; 6 > i; i++) HeroBag[i] = default; }
+    public static void ClearHeroBagOnDeath() { for (int i = 0; HeroBag.Length > i; i++) HeroBag[i] = default; }
 
     public static bool TransferHeroSlotToChest(int bagIdx)
     {
-        if (0 > bagIdx || bagIdx >= 6 || HeroBag[bagIdx].IsEmpty || BaseChest.Count >= MaxChestSlots) return false;
+        if (0 > bagIdx || bagIdx >= HeroBag.Length || HeroBag[bagIdx].IsEmpty || BaseChest.Count >= MaxChestSlots) return false;
         ItemSlot it = HeroBag[bagIdx];
         HeroBag[bagIdx] = default;
         if (it.thalassa > 0f) ShelterState.Thalassa = Mathf.Min(100f, ShelterState.Thalassa + it.thalassa);
@@ -80,7 +84,8 @@ public static class ExpeditionBagData
     public static bool TransferChestSlotToHero(int chestIdx)
     {
         if (0 > chestIdx || chestIdx >= BaseChest.Count) return false;
-        for (int i = 0; 6 > i; i++)
+        if (HeroBagWeight + BaseChest[chestIdx].kg > ActiveMaxWeight + 0.05f) return false;
+        for (int i = 0; ActiveBagSlots > i; i++)
         {
             if (HeroBag[i].IsEmpty)
             {
@@ -106,4 +111,19 @@ public static class ExpeditionBagData
         ChestLevel++;
         return true;
     }
+    public static bool TryConsumeScrap(float costKg)
+    {
+        if (costKg > StoredScrapKg + 0.05f) return false;
+        float toConsume = costKg;
+        for (int i = BaseChest.Count - 1; i >= 0 && toConsume > 0f; i--)
+        {
+            float take = Mathf.Min(BaseChest[i].kg, toConsume);
+            var s = BaseChest[i]; s.kg -= take; toConsume -= take;
+            if (0.05f >= s.kg) BaseChest.RemoveAt(i); else BaseChest[i] = s;
+        }
+        return true;
+    }
+
+    public static bool UpperBridgeBuilt { get; set; }
+
 }

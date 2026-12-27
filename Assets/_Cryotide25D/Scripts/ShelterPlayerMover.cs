@@ -38,7 +38,7 @@ public class ShelterPlayerMover : MonoBehaviour
     void Update()
     {
         if (blockedMsgTimer > 0f) blockedMsgTimer -= Time.deltaTime;
-        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen) { SetAnimSpeed(0f); return; }
+        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen) { SetAnimSpeed(0f); return; }
 
         if (Input.GetKeyDown(KeyCode.C)) ToggleCrouch(!isCrouching);
 
@@ -53,7 +53,7 @@ public class ShelterPlayerMover : MonoBehaviour
             bool currentlyUpper = transform.position.y > 1.8f;
 
             // Защита от зацикливания на изолированном левом балконе 2-го этажа без мостика
-            if (targetUpper && -1.6f > tgt.x && !(currentlyUpper && -1.6f > transform.position.x))
+            if (!ExpeditionBagData.UpperBridgeBuilt && targetUpper && -1.6f > tgt.x && !(currentlyUpper && -1.6f > transform.position.x))
             {
                 mouseNav.CancelNavigation();
                 stairPhase = 0;
@@ -61,6 +61,7 @@ public class ShelterPlayerMover : MonoBehaviour
                 SetAnimSpeed(0f);
                 return;
             }
+
 
             float goalX = tgt.x, goalZ = tgt.z;
             if (stairPhase == 0 && targetUpper != currentlyUpper)

@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Модуль тактического интерфейса стола «Янус»: адаптивная вёрстка без обрезки и контрастные панели.
+/// Модуль тактического интерфейса стола «Янус»: портреты 4 классов в нижней панели и адаптивная вёрстка.
 /// </summary>
 [RequireComponent(typeof(JanusHoloTable))]
 public class JanusTacticalUI : MonoBehaviour
@@ -58,7 +58,6 @@ public class JanusTacticalUI : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) { selectedNode = (selectedNode + 1) % JanusHoloTable.Nodes.Length; holoTable.SelectNode(selectedNode); }
         if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) { selectedNode = (selectedNode - 1 + JanusHoloTable.Nodes.Length) % JanusHoloTable.Nodes.Length; holoTable.SelectNode(selectedNode); }
     }
-
     void OnGUI()
     {
         if (!IsOpen) return;
@@ -78,7 +77,7 @@ public class JanusTacticalUI : MonoBehaviour
         var node = JanusHoloTable.Nodes[selectedNode];
         float cardW = Mathf.Clamp(sw * 0.25f, 260f, 340f);
         float cardX = sw - cardW - 14f;
-        float botH = 44f;
+        float botH = 46f;
         float cardH = Mathf.Max(290f, sh - 14f - botH - 12f);
 
         DrawSolidBox(new Rect(cardX, 14, cardW, cardH), new Color(0.05f, 0.09f, 0.14f, 0.97f), new Color(0.22f, 0.55f, 0.72f));
@@ -111,27 +110,38 @@ public class JanusTacticalUI : MonoBehaviour
         Rect launchBtn = new Rect(cardX + 12, 14 + cardH - 42f, cardW - 24, 34);
         GUI.color = new Color(0.88f, 0.46f, 0.08f, 1f); GUI.DrawTexture(launchBtn, Texture2D.whiteTexture); GUI.color = Color.white;
         if (GUI.Button(launchBtn, "⚡ НАЧАТЬ ВЫЛАЗКУ →", new GUIStyle(titleSt) { fontSize = 13, alignment = TextAnchor.MiddleCenter }))
-        { CloseTable(); SceneManager.LoadScene(node.SceneName); }
+        { ExpeditionSectorProfile.SelectedNodeName = node.Name; CloseTable(); SceneManager.LoadScene(node.SceneName); }
 
         float botY = sh - botH - 8f;
         DrawSolidBox(new Rect(14, botY, sw - 28, botH), new Color(0.04f, 0.08f, 0.13f, 0.97f), new Color(0.18f, 0.45f, 0.62f));
 
-        DrawSolidBox(new Rect(22, botY + 5, 108, 34), new Color(0.10f, 0.20f, 0.28f, 1f), Color.cyan);
-        GUI.Label(new Rect(22, botY + 5, 108, 34), "👤 КИРА [OK]", new GUIStyle(textSt) { alignment = TextAnchor.MiddleCenter });
-        DrawSolidBox(new Rect(136, botY + 5, 108, 34), new Color(0.08f, 0.14f, 0.20f, 1f), Color.gray);
-        GUI.Label(new Rect(136, botY + 5, 108, 34), "👤 КАЙ [ШТАБ]", new GUIStyle(textSt) { alignment = TextAnchor.MiddleCenter });
+        // 4 карточки оперативников с портретами
+        float opW = 114f;
+        GUIStyle opSt = new GUIStyle(textSt) { fontSize = 10, alignment = TextAnchor.MiddleLeft };
+        for (int i = 0; CrewRosterState.Roster.Count > i; i++)
+        {
+            var op = CrewRosterState.Roster[i];
+            bool isSel = (i == CrewRosterState.ActiveIndex);
+            Rect or = new Rect(22 + i * (opW + 5f), botY + 5, opW, 36);
+            DrawSolidBox(or, isSel ? new Color(0.14f, 0.50f, 0.72f, 1f) : new Color(0.08f, 0.14f, 0.20f, 1f), isSel ? Color.cyan : Color.gray);
+
+            Texture2D av = OperativePortraitBank.GetPortrait(op.Id, op.SuitTint);
+            if (av != null) GUI.DrawTexture(new Rect(or.x + 3f, or.y + 3f, 30f, 30f), av);
+            if (GUI.Button(or, "", GUIStyle.none)) CrewRosterState.SelectOperative(i);
+            GUI.Label(new Rect(or.x + 36f, or.y + 2f, or.width - 38f, 32f), $"{op.DisplayName}\n{op.MaxWeight:F0}кг/{op.BagSlots}яч", opSt);
+        }
 
         string[] tabs = { "INTEL", "MAP", "GEAR", "SQUAD" };
-        float tabW = 56f, tabsStart = sw * 0.5f - (tabs.Length * (tabW + 4f)) * 0.5f;
+        float tabW = 54f, tabsStart = Mathf.Max(505f, sw * 0.56f);
         for (int t = 0; tabs.Length > t; t++)
         {
-            Rect tr = new Rect(tabsStart + t * (tabW + 4f), botY + 6, tabW, 32);
+            Rect tr = new Rect(tabsStart + t * (tabW + 4f), botY + 7, tabW, 32);
             GUI.color = (activeTab == t) ? new Color(0.16f, 0.68f, 0.90f, 1f) : new Color(0.09f, 0.18f, 0.26f, 1f);
             GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
             if (GUI.Button(tr, tabs[t], new GUIStyle(textSt) { alignment = TextAnchor.MiddleCenter })) activeTab = t;
         }
 
-        GUI.Label(new Rect(sw - 215, botY + 4, 200, 36), "❄ -28°C | 32 km/h\n🕒 04:17 | [ESC] ВЫХОД", new GUIStyle(textSt) { alignment = TextAnchor.MiddleRight });
+        GUI.Label(new Rect(sw - 205, botY + 4, 190, 38), "❄ -28°C | 32 km/h\n🕒 04:17 | [ESC] ВЫХОД", new GUIStyle(textSt) { alignment = TextAnchor.MiddleRight });
     }
 
     private void DrawSolidBox(Rect r, Color bg, Color border)

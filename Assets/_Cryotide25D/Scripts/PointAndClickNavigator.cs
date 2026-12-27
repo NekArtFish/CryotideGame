@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль навигации одной мышкой (Point & Click в стиле TWoM): клик по полу/станции/тени без конфликта с луком.
+/// Модуль навигации одной мышкой (Point & Click в стиле TWoM): защита от кликов сквозь все окна и HUD.
 /// </summary>
 public class PointAndClickNavigator : MonoBehaviour
 {
@@ -50,6 +50,7 @@ public class PointAndClickNavigator : MonoBehaviour
     void Update()
     {
         if (ShelterChestStation.IsOpen || ShelterInteractable.IsReadingArchive ||
+            WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen ||
             HackingTerminal.IsHackingNow || SectorB7InteractiveZones.IsLootWindowOpen || StormAndWeightSystem.IsInventoryOpen)
         { CancelNavigation(); return; }
 
@@ -63,14 +64,15 @@ public class PointAndClickNavigator : MonoBehaviour
             mouseDownTime = Time.unscaledTime;
             mouseDownPos = Input.mousePosition;
         }
-
         if (Input.GetMouseButtonUp(0) && Camera.main != null)
         {
-            if (Input.mousePosition.y > Screen.height - 55f) return;
-            if (300f > Input.mousePosition.x && Input.mousePosition.y > Screen.height - 210f) return;
+            Vector2 mp = Input.mousePosition;
+            if (mp.y > Screen.height - 110f) return;
+            if (mp.x > Screen.width - 380f && mp.y > Screen.height - 275f) return;
+            if (540f > mp.x && 95f > mp.y) return;
 
             float holdTime = Time.unscaledTime - mouseDownTime;
-            float dragDist = Vector2.Distance(mouseDownPos, Input.mousePosition);
+            float dragDist = Vector2.Distance(mouseDownPos, mp);
             if (0.25f >= holdTime && 15f >= dragDist)
             {
                 bool isDoubleClick = (0.34f >= Time.unscaledTime - lastClickTime);

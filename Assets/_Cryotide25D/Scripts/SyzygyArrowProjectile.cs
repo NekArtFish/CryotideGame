@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Снаряд лука «Сизигия»: поддержка Гидро, ЭМИ-импульса (радиус 3.8м) и Гарпун-троса для подъёма на ярусы.
+/// Снаряд лука «Сизигия»: Гидро, ЭМИ-импульс (радиус 3.8м), Гарпун-трос и процедурный звук выстрела/разряда.
 /// </summary>
 public class SyzygyArrowProjectile : MonoBehaviour
 {
@@ -36,6 +36,7 @@ public class SyzygyArrowProjectile : MonoBehaviour
 
     public static void Spawn(BowBallistics.TrajectoryResult traj, bool isSyzygy, SyzygyBowCombat combat, string msg, SyzygyArrowTypes.ArrowKind kind)
     {
+        CryotideAudioRig.PlayBowShot();
         Color col = SyzygyArrowTypes.GetActiveColor();
         GameObject arrowObj = SpawnVisualRod(traj.Points[0], Quaternion.identity, false, -1, col);
         var trail = arrowObj.AddComponent<TrailRenderer>();
@@ -71,7 +72,6 @@ public class SyzygyArrowProjectile : MonoBehaviour
         proj.hero = FindFirstObjectByType<HeroLocomotion25D>();
         return obj;
     }
-
     void Update()
     {
         if (hasHit)
@@ -79,7 +79,6 @@ public class SyzygyArrowProjectile : MonoBehaviour
             if (ownerCombat == null && hero != null) ownerCombat = hero.GetComponent<SyzygyBowCombat>();
             if (hitDroid != null && !gameObject.activeSelf && hitDroid.gameObject.activeInHierarchy) gameObject.SetActive(true);
 
-            // Подъём по натянутому Гарпун-тросу на верхний ярус
             if (grappleRope != null && hero != null && 2.2f > Mathf.Abs(hero.transform.position.x - transform.position.x) && Input.GetKeyDown(KeyCode.E))
             {
                 hero.transform.position = new Vector3(transform.position.x, 4.05f, 0.5f);
@@ -117,10 +116,7 @@ public class SyzygyArrowProjectile : MonoBehaviour
         hasHit = true;
         if (TryGetComponent<Renderer>(out var rend)) rend.material.color = new Color(0.45f, 0.52f, 0.58f);
 
-        if (arrowKind == SyzygyArrowTypes.ArrowKind.Emp)
-        {
-            TriggerEmpBlast(transform.position);
-        }
+        if (arrowKind == SyzygyArrowTypes.ArrowKind.Emp) TriggerEmpBlast(transform.position);
         else if (arrowKind == SyzygyArrowTypes.ArrowKind.Grapple && transform.position.y > 2.4f)
         {
             CreateGrappleLine(transform.position);
@@ -150,6 +146,7 @@ public class SyzygyArrowProjectile : MonoBehaviour
 
     private void TriggerEmpBlast(Vector3 center)
     {
+        CryotideAudioRig.PlayEmpBlast();
         int disabledCount = 0;
         foreach (var d in FindObjectsByType<AegisPatrolEnemy>(FindObjectsSortMode.None))
             if (!d.IsDowned && 3.8f >= Vector3.Distance(d.transform.position, center)) { d.DisableByHack(); disabledCount++; }

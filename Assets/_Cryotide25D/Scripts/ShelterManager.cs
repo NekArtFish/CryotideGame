@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Управляет ресурсами убежища (День, Температура, Таласса, Мораль, Угроза) и верхним HUD базы.
+/// Управляет временем, температурой, давлением Талассы и моралью убежища (без дублирования верхнего HUD).
 /// </summary>
 public class ShelterManager : MonoBehaviour
 {
@@ -52,19 +52,5 @@ public class ShelterManager : MonoBehaviour
     {
         thalassaPressure = Mathf.Clamp(thalassaPressure + amount, 0f, 100f);
         ShelterState.Thalassa = thalassaPressure;
-    }
-
-    void OnGUI()
-    {
-        if (ShelterInteractable.IsReadingArchive) return;
-
-        GUIStyle barStyle = new GUIStyle(GUI.skin.box);
-        barStyle.fontSize = 14;
-        barStyle.fontStyle = FontStyle.Bold;
-        barStyle.normal.textColor = Color.white;
-
-        GUI.color = temperature > 5f ? new Color(0.1f, 0.6f, 0.85f) : new Color(0.85f, 0.2f, 0.15f);
-        string hud = $"AURORA SITE 7  |  ДЕНЬ {ShelterState.Day}  |  ТЕПЛО: {temperature:F1}°C  |  ТАЛАССА: {thalassaPressure:F0}%  |  МОРАЛЬ ОТРЯДА: {squadMorale:F0}%  |  УГРОЗА ЭГИДЫ: {aegisThreat}/10";
-        GUI.Box(new Rect(15, 12, Screen.width - 30, 32), hud, barStyle);
     }
 }

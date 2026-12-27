@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Контроллер Киры на базе AURORA SITE 7: чистый сход с лестницы, защита от тупиковых балконов и Point & Click.
+/// Контроллер Киры на базе AURORA SITE 7: точный выход с лестницы на 2-й этаж без срыва вниз и Point & Click.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 public class ShelterPlayerMover : MonoBehaviour
@@ -38,7 +38,8 @@ public class ShelterPlayerMover : MonoBehaviour
     void Update()
     {
         if (blockedMsgTimer > 0f) blockedMsgTimer -= Time.deltaTime;
-        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen) { SetAnimSpeed(0f); return; }
+        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen ||
+            WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen) { SetAnimSpeed(0f); return; }
 
         if (Input.GetKeyDown(KeyCode.C)) ToggleCrouch(!isCrouching);
 
@@ -52,16 +53,10 @@ public class ShelterPlayerMover : MonoBehaviour
             bool targetUpper = tgt.y > 1.8f;
             bool currentlyUpper = transform.position.y > 1.8f;
 
-            // Защита от зацикливания на изолированном левом балконе 2-го этажа без мостика
             if (!ExpeditionBagData.UpperBridgeBuilt && targetUpper && -1.6f > tgt.x && !(currentlyUpper && -1.6f > transform.position.x))
             {
-                mouseNav.CancelNavigation();
-                stairPhase = 0;
-                blockedMsgTimer = 2.0f;
-                SetAnimSpeed(0f);
-                return;
+                mouseNav.CancelNavigation(); stairPhase = 0; blockedMsgTimer = 2.0f; SetAnimSpeed(0f); return;
             }
-
 
             float goalX = tgt.x, goalZ = tgt.z;
             if (stairPhase == 0 && targetUpper != currentlyUpper)
@@ -76,16 +71,24 @@ public class ShelterPlayerMover : MonoBehaviour
             }
             else if (stairPhase == 2)
             {
-                float entryX = targetUpper ? -4.95f : 0.55f;
+                float entryX = targetUpper ? -4.95f : 0.35f;
                 goalX = entryX; goalZ = 0.55f;
                 if (0.35f > Mathf.Abs(transform.position.x - entryX) && 0.35f > Mathf.Abs(transform.position.z - 0.55f))
                     stairPhase = 3;
             }
             else if (stairPhase == 3)
             {
-                float exitX = targetUpper ? 0.55f : -4.95f;
+                float exitX = targetUpper ? 0.35f : -4.95f;
                 goalX = exitX; goalZ = 0.55f;
-                if (0.35f > Mathf.Abs(transform.position.x - exitX) && (targetUpper == (transform.position.y > 1.8f)))
+                // При подъёме на 2-й этаж переносим на настил перекрытия, как только достигли верхней площадки (y > 2.55)
+                if (targetUpper && transform.position.y > 2.55f && transform.position.x > -0.35f)
+                {
+                    controller.enabled = false;
+                    transform.position = new Vector3(0.45f, 3.15f, 0.55f);
+                    controller.enabled = true;
+                    stairPhase = 0;
+                }
+                else if (!targetUpper && 0.35f > Mathf.Abs(transform.position.x - exitX) && 1.8f >= transform.position.y)
                     stairPhase = 0;
             }
             else if (!currentlyUpper && transform.position.z > -0.45f &&

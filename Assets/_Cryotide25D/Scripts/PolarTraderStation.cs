@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Полярный торговец у гермошлюза базы: общий пул всех ячеек отряда, бартер и доска «Особых заказов».
+/// Полярный торговец в левом зале у Реактора: общий пул всех ячеек отряда и доска «Особых заказов».
 /// </summary>
 public class PolarTraderStation : MonoBehaviour
 {
@@ -21,7 +21,8 @@ public class PolarTraderStation : MonoBehaviour
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         GameObject trader = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         trader.name = "Polar_Trader_NPC";
-        trader.transform.position = new Vector3(5.65f, 0.9f, -0.55f);
+        // Ставим снабженца в левый зал у Реактора (далеко от Сундука и лестницы, без наложения зон [E])
+        trader.transform.position = new Vector3(-2.65f, 0.9f, -0.75f);
         trader.transform.localScale = new Vector3(0.75f, 0.9f, 0.75f);
         trader.GetComponent<Renderer>().material = new Material(lit) { color = new Color(0.58f, 0.36f, 0.14f) };
         trader.AddComponent<PolarTraderStation>();
@@ -40,7 +41,7 @@ public class PolarTraderStation : MonoBehaviour
         if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) { IsOpen = false; return; }
         if (ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen || ShelterInteractable.IsReadingArchive) return;
 
-        if (hero != null && 1.9f > Vector3.Distance(hero.position, transform.position) && Input.GetKeyDown(KeyCode.E))
+        if (hero != null && 1.75f > Vector3.Distance(hero.position, transform.position) && Input.GetKeyDown(KeyCode.E))
             IsOpen = !IsOpen;
     }
 
@@ -51,20 +52,19 @@ public class PolarTraderStation : MonoBehaviour
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = Color.white;
 
-        if (!IsOpen && hero != null && 1.9f > Vector3.Distance(hero.position, transform.position))
+        if (!IsOpen && !ShelterChestStation.IsOpen && hero != null && 1.75f > Vector3.Distance(hero.position, transform.position))
         {
             Vector3 sp = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.25f);
             if (sp.z > 0f)
             {
-                Rect hr = new Rect(sp.x - 185f, Screen.height - sp.y - 18f, 370f, 32f);
+                Rect hr = new Rect(Mathf.Clamp(sp.x - 185f, 14f, Screen.width - 384f), Screen.height - sp.y - 18f, 370f, 32f);
                 GUI.color = new Color(0.62f, 0.36f, 0.10f, 0.98f); GUI.DrawTexture(hr, Texture2D.whiteTexture); GUI.color = Color.white;
                 if (GUI.Button(hr, "🧭 ПОЛЯРНЫЙ СНАБЖЕНЕЦ — ОБМЕН [E / КЛИК]", st)) IsOpen = true;
             }
         }
-
         if (toastTimer > 0f)
         {
-            Rect tr = new Rect(Screen.width * 0.5f - 280f, 56f, 560f, 30f);
+            Rect tr = new Rect(Screen.width * 0.5f - 280f, 82f, 560f, 30f);
             GUI.color = new Color(0.10f, 0.38f, 0.26f, 0.96f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
             GUI.Label(tr, toastMsg, st);
         }
@@ -85,7 +85,6 @@ public class PolarTraderStation : MonoBehaviour
         GUI.Label(new Rect(win.x + 15, win.y + 10, w - 30, 26),
             $"🧭 ПОЛЯРНЫЙ БАРТЕР | Общий пул ресурсов базы: {totalPoolKg:F1} кг | Таласса: {ShelterState.Thalassa:F0}%", st);
 
-        // Левая панель: Доска особых заказов и обмен вещей из общего пула базы
         Rect orderBanner = new Rect(win.x + 20, win.y + 44, 340, 46);
         GUI.color = new Color(0.45f, 0.26f, 0.08f, 0.95f); GUI.DrawTexture(orderBanner, Texture2D.whiteTexture); GUI.color = Color.white;
         GUI.Label(orderBanner, $"📜 ОСОБЫЙ ЗАКАЗ ДНЯ: «{wantedItemTag}»\nДвойная цена при сдаче (+15% Талассы за шт.)!", st);
@@ -109,7 +108,6 @@ public class PolarTraderStation : MonoBehaviour
         }
         if (shown == 0) GUI.Box(new Rect(win.x + 20, win.y + 122, 340, 50), "В общем пуле склада нет предметов для обмена");
 
-        // Правая панель: Товары снабженца за титановый лом из общего пула
         GUI.Label(new Rect(win.x + 385, win.y + 44, 335, 24), "ТОВАРЫ СНАБЖЕНЦА (Оплата ломом со склада):", st);
 
         if (GUI.Button(new Rect(win.x + 385, win.y + 76, 335, 52),
@@ -129,14 +127,12 @@ public class PolarTraderStation : MonoBehaviour
         }
 
         if (GUI.Button(new Rect(win.x + 385, win.y + 200, 335, 52),
-            "💊 АРКТИЧЕСКИЙ СТИМУЛЯТОР (Лечит бойца)\nЦена: 4.0 кг титанового лома"))
+            "💊 АРКТИЧЕСКИЙ СТИМУЛЯТОР (Мораль +10%)\nЦена: 4.0 кг титанового лома"))
         {
             if (ExpeditionBagData.TryConsumeScrap(4f))
             {
                 SquadAndThreatState.SquadMorale = Mathf.Min(100f, SquadAndThreatState.SquadMorale + 10f);
-                ShowToast("💊 Стимулятор принят: мораль отряда +10% и запас медикаментов пополнен!");
-
-
+                ShowToast("💊 Стимулятор принят: мораль отряда +10%!");
             }
             else ShowMsgNotEnough(4f);
         }

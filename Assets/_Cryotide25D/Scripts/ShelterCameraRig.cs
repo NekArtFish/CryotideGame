@@ -1,18 +1,22 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль камеры базы: общий план станции + кинематографический наезд из-за плеча на тактический стол «Янус».
+/// Тактическая 2.5D-камера базы: перетаскивание зажатой ПКМ (Right Mouse Drag) и точечный зум колёсиком.
 /// </summary>
 public class ShelterCameraRig : MonoBehaviour
 {
     public Transform target;
-    public float followSpeed = 5f;
-    public float baseHeightY = 2.6f;
-    public float cameraDistanceZ = -20.37f;
+    public float cameraDistanceZ = -15.5f;
+    public float baseHeightY = 1.95f;
+    public float followSmooth = 7.5f;
+    public float zoomSmooth = 5.5f;
 
-    private bool isTableFocused;
+    private bool focusTable;
     private Vector3 tableCamPos;
     private Vector3 tableLookAt;
+    private Vector2 panOffset;
+    private Vector3 lastMousePos;
+    private bool isDraggingRmb;
 
     void Start()
     {
@@ -23,40 +27,51 @@ public class ShelterCameraRig : MonoBehaviour
         }
     }
 
-    public void FocusOnTable(Vector3 camPos, Vector3 lookAt)
-    {
-        isTableFocused = true;
-        tableCamPos = camPos;
-        tableLookAt = lookAt;
-    }
-
-    public void ClearTableFocus()
-    {
-        isTableFocused = false;
-    }
+    public void FocusOnTable(Vector3 camPos, Vector3 lookAt) { focusTable = true; tableCamPos = camPos; tableLookAt = lookAt; }
+    public void ClearTableFocus() => focusTable = false;
 
     void LateUpdate()
     {
-        if (isTableFocused)
+        if (focusTable)
         {
-            transform.position = Vector3.Lerp(transform.position, tableCamPos, Time.unscaledDeltaTime * 5.5f);
-            Quaternion targetRot = Quaternion.LookRotation(tableLookAt - transform.position);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.unscaledDeltaTime * 5.5f);
+            transform.position = Vector3.Lerp(transform.position, tableCamPos, Time.unscaledDeltaTime * zoomSmooth);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(tableLookAt - transform.position), Time.unscaledDeltaTime * zoomSmooth);
             return;
         }
 
-        if (target == null) return;
+        if (target == null)
+        {
+            var mover = FindFirstObjectByType<ShelterPlayerMover>();
+            if (mover != null) target = mover.transform;
+            if (target == null) return;
+        }
 
+        // 1. Зум колёсиком мыши
         float scroll = Input.GetAxis("Mouse ScrollWheel");
         if (Mathf.Abs(scroll) > 0.001f)
-            cameraDistanceZ = Mathf.Clamp(cameraDistanceZ + scroll * 10f, -22f, -8f);
+            cameraDistanceZ = Mathf.Clamp(cameraDistanceZ + scroll * 16f, -36.5f, -5.5f);
 
-        float followWeight = Mathf.InverseLerp(-20.37f, -8f, cameraDistanceZ);
-        float targetX = Mathf.Lerp(target.position.x * 0.25f, target.position.x * 0.85f, followWeight);
-        float targetY = Mathf.Lerp(baseHeightY, target.position.y + 1.2f, followWeight);
+        // 2. Перетаскивание камеры зажатой ПКМ (потянул вниз — камера поехала вверх!)
+        if (Input.GetMouseButtonDown(1)) { isDraggingRmb = true; lastMousePos = Input.mousePosition; }
+        if (Input.GetMouseButtonUp(1)) isDraggingRmb = false;
+        if (isDraggingRmb && Input.GetMouseButton(1))
+        {
+            Vector3 delta = Input.mousePosition - lastMousePos;
+            lastMousePos = Input.mousePosition;
+            float dragScale = Mathf.Abs(cameraDistanceZ) * 0.00145f;
+            panOffset -= new Vector2(delta.x * dragScale, delta.y * dragScale);
+        }
 
-        Vector3 goal = new Vector3(targetX, targetY, cameraDistanceZ);
-        transform.position = Vector3.Lerp(transform.position, goal, Time.deltaTime * followSpeed);
-        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.identity, Time.deltaTime * 6f);
+        // Мягкий возврат к герою только при движении клавиатурой WASD (клики мышкой не сбрасывают обзор ПКМ!)
+        if (Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.1f)
+            panOffset = Vector2.Lerp(panOffset, Vector2.zero, Time.deltaTime * 4f);
+
+        panOffset.x = Mathf.Clamp(panOffset.x, -18f, 18f);
+        panOffset.y = Mathf.Clamp(panOffset.y, -15f, 15f);
+
+        float cx = Mathf.Clamp(target.position.x + panOffset.x, -16.5f, 14.0f);
+        float cy = Mathf.Clamp(target.position.y + baseHeightY + panOffset.y, -10.8f, 6.2f);
+        transform.position = Vector3.Lerp(transform.position, new Vector3(cx, cy, cameraDistanceZ), Time.deltaTime * followSmooth);
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(2.0f, 0f, 0f), Time.deltaTime * followSmooth);
     }
 }

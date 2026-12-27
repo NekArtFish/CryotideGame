@@ -23,24 +23,15 @@ public class JanusTacticalUI : MonoBehaviour
 
     public void OpenTable()
     {
-        IsOpen = true;
-        ShelterInteractable.IsReadingArchive = true;
-        holoTable.SetVisible(true);
-        holoTable.SelectNode(selectedNode);
-        polisher.ApplyCinematicLook(holoTable.HoloCenterWorld);
-
-        var mover = FindFirstObjectByType<ShelterPlayerMover>();
-        Vector3 holoCenter = holoTable.HoloCenterWorld;
-        if (mover != null)
+        tableOpen = true;
+        var camRig = FindFirstObjectByType<ShelterCameraRig>();
+        if (camRig != null)
         {
-            Vector3 standPos = new Vector3(transform.position.x - 1.38f, mover.transform.position.y, transform.position.z - 0.1f);
-            mover.transform.position = standPos;
-            mover.transform.rotation = Quaternion.LookRotation(new Vector3(holoCenter.x - standPos.x, 0f, holoCenter.z - standPos.z));
+            Vector3 p = transform.position;
+            camRig.FocusOnTable(p + new Vector3(0f, 1.85f, -2.35f), p + new Vector3(0f, 0.45f, 0f));
         }
-
-        if (Camera.main != null && Camera.main.TryGetComponent<ShelterCameraRig>(out var rig))
-            rig.FocusOnTable(new Vector3(transform.position.x - 1.25f, transform.position.y + 1.55f, transform.position.z - 1.72f), holoCenter + Vector3.right * 0.28f);
     }
+
 
     public void CloseTable()
     {

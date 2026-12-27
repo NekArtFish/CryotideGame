@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Автоматическая нарезка единого листа squad_sheet.png на 4 портрета классов с центровкой по визорам.
+/// Автоматическая нарезка squad_sheet.png на 4 квадратных портрета с выравниванием лиц и визоров по центру.
 /// </summary>
 public static class OperativePortraitBank
 {
@@ -33,7 +33,7 @@ public static class OperativePortraitBank
         int sliceW = sheet.width / 4;
         int cropSize = Mathf.Min(sliceW, sheet.height);
         int startX = slotIndex * sliceW + (sliceW - cropSize) / 2;
-        int startY = Mathf.Clamp((sheet.height - cropSize) / 2 + (int)(sheet.height * 0.14f), 0, sheet.height - cropSize);
+        int startY = Mathf.Clamp((sheet.height - cropSize) / 2 + (int)(sheet.height * 0.08f), 0, sheet.height - cropSize);
 
         Color[] pixels = sheet.GetPixels(startX, startY, cropSize, cropSize);
         Texture2D portrait = new Texture2D(cropSize, cropSize, TextureFormat.RGBA32, false);

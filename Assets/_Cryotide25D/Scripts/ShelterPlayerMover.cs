@@ -1,45 +1,49 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Контроллер Киры на базе AURORA SITE 7: точный выход с лестницы на 2-й этаж без срыва вниз и Point & Click.
+/// Навигатор и контроллер 2.5D-базы: строгие 2 линии глубины, физические трапы и голографический след маршрута.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 public class ShelterPlayerMover : MonoBehaviour
 {
-    public float walkSpeed = 3.6f;
-    public float jumpForce = 7.4f;
+    public float walkSpeed = 5.4f;
+    public float jumpForce = 7.6f;
     public float gravity = 18f;
 
     private CharacterController controller;
     private Animator anim;
     private Transform visualModel;
     private PointAndClickNavigator mouseNav;
+    private LineRenderer holoPathLine;
     private float verticalVel, blockedMsgTimer;
-    private bool isCrouching;
-    private int stairPhase;
+    private string blockedReason = "";
+    private bool isCrouching, onStairRamp;
 
     void Start()
     {
         controller = GetComponent<CharacterController>();
-        controller.stepOffset = 0.75f;
-        controller.slopeLimit = 60f;
+        controller.stepOffset = 0.85f;
+        controller.slopeLimit = 68f;
         anim = GetComponentInChildren<Animator>();
         mouseNav = GetComponent<PointAndClickNavigator>() ?? gameObject.AddComponent<PointAndClickNavigator>();
         if (anim != null) { anim.applyRootMotion = false; visualModel = anim.transform; }
 
-        var leftFloor = GameObject.Find("Floor_B2_Left");
-        if (leftFloor != null && leftFloor.transform.localScale.x > 3.2f)
-        {
-            leftFloor.transform.position += Vector3.left * 0.45f;
-            leftFloor.transform.localScale -= new Vector3(0.9f, 0f, 0f);
-        }
+        holoPathLine = gameObject.AddComponent<LineRenderer>();
+        holoPathLine.startWidth = 0.08f; holoPathLine.endWidth = 0.08f;
+        holoPathLine.material = JanusVisualPolisher.CreateGlowMat(new Color(0.15f, 0.92f, 1f), 2.2f);
+        holoPathLine.positionCount = 0;
     }
+
+    private float SnapFloorY(float y) => Mathf.Round(y / 4.0f) * 4.0f;
 
     void Update()
     {
         if (blockedMsgTimer > 0f) blockedMsgTimer -= Time.deltaTime;
         if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen ||
-            WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen) { SetAnimSpeed(0f); return; }
+            WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen || DevCheatOverlay.IsOpen ||
+            SectorZeroBreachModule.IsMenuOpen || BlueprintGridAndSolarisModule.GridOpen ||
+            BlueprintGridAndSolarisModule.SolarisOpen || FrostpunkReconModule.ReconWindowOpen) { SetAnimSpeed(0f); return; }
 
         if (Input.GetKeyDown(KeyCode.C)) ToggleCrouch(!isCrouching);
 
@@ -50,65 +54,43 @@ public class ShelterPlayerMover : MonoBehaviour
         if (0.05f > Mathf.Abs(h) && 0.05f > Mathf.Abs(v) && mouseNav != null && mouseNav.HasMoveTarget)
         {
             Vector3 tgt = mouseNav.MoveTarget;
-            bool targetUpper = tgt.y > 1.8f;
-            bool currentlyUpper = transform.position.y > 1.8f;
+            float curFloorY = SnapFloorY(transform.position.y);
+            float tgtFloorY = SnapFloorY(tgt.y);
 
-            if (!ExpeditionBagData.UpperBridgeBuilt && targetUpper && -1.6f > tgt.x && !(currentlyUpper && -1.6f > transform.position.x))
+            if (!ShelterComplexExpander.SectorZeroOpened && -2.0f > tgtFloorY)
             {
-                mouseNav.CancelNavigation(); stairPhase = 0; blockedMsgTimer = 2.0f; SetAnimSpeed(0f); return;
-            }
-
-            float goalX = tgt.x, goalZ = tgt.z;
-            if (stairPhase == 0 && targetUpper != currentlyUpper)
-                stairPhase = (!currentlyUpper && transform.position.x > -4.6f) ? 1 : 2;
-
-            if (stairPhase == 1)
-            {
-                if (transform.position.z > -0.45f && transform.position.x > -4.6f) { goalX = transform.position.x; goalZ = -0.80f; }
-                else { goalX = -4.95f; goalZ = -0.80f; }
-                if (0.35f > Mathf.Abs(transform.position.x - (-4.95f)) && 0.35f > Mathf.Abs(transform.position.z - (-0.80f)))
-                    stairPhase = 2;
-            }
-            else if (stairPhase == 2)
-            {
-                float entryX = targetUpper ? -4.95f : 0.35f;
-                goalX = entryX; goalZ = 0.55f;
-                if (0.35f > Mathf.Abs(transform.position.x - entryX) && 0.35f > Mathf.Abs(transform.position.z - 0.55f))
-                    stairPhase = 3;
-            }
-            else if (stairPhase == 3)
-            {
-                float exitX = targetUpper ? 0.35f : -4.95f;
-                goalX = exitX; goalZ = 0.55f;
-                // При подъёме на 2-й этаж переносим на настил перекрытия, как только достигли верхней площадки (y > 2.55)
-                if (targetUpper && transform.position.y > 2.55f && transform.position.x > -0.35f)
-                {
-                    controller.enabled = false;
-                    transform.position = new Vector3(0.45f, 3.15f, 0.55f);
-                    controller.enabled = true;
-                    stairPhase = 0;
-                }
-                else if (!targetUpper && 0.35f > Mathf.Abs(transform.position.x - exitX) && 1.8f >= transform.position.y)
-                    stairPhase = 0;
-            }
-            else if (!currentlyUpper && transform.position.z > -0.45f &&
-                     ((transform.position.x < -3.8f && tgt.x > -3.8f) || (transform.position.x > -3.8f && tgt.x < -3.8f)))
-            {
-                goalX = transform.position.x;
-                goalZ = -0.80f;
+                mouseNav.CancelNavigation(); holoPathLine.positionCount = 0;
+                blockedReason = "🔒 ВХОД В БУНКЕР ЗАПЕЧАТАН (ВСКРОЙТЕ «SECTOR ZERO» У ПЕЧКИ СЛЕВА)";
+                blockedMsgTimer = 2.6f; SetAnimSpeed(0f); return;
             }
 
-            float dx = goalX - transform.position.x, dz = goalZ - transform.position.z;
-            if (Mathf.Abs(dx) > 0.20f || Mathf.Abs(dz) > 0.25f)
+            List<Vector3> pts = BuildMultiFloorWaypoints(curFloorY, tgtFloorY, tgt);
+            DrawHoloTrail(pts);
+
+            Vector3 wp = pts.Count > 1 ? pts[1] : tgt;
+            float dx = wp.x - transform.position.x, dz = wp.z - transform.position.z;
+            bool isRampLeg = pts.Count > 2 && Mathf.Abs(wp.y - transform.position.y) > 0.4f;
+
+            if (isRampLeg)
             {
-                h = Mathf.Clamp(dx * 3f, -1f, 1f);
-                v = Mathf.Clamp(dz * 3f, -1f, 1f);
+                // Плавный подъём/спуск по физическому трапу лестницы
+                Vector3 next = Vector3.MoveTowards(transform.position, new Vector3(wp.x, wp.y + 0.04f, 0.98f), walkSpeed * 1.15f * Time.deltaTime);
+                controller.enabled = false; transform.position = next; controller.enabled = true;
+                Vector3 dir = new Vector3(wp.x - transform.position.x, 0f, 0f);
+                if (dir.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(dir);
+                SetAnimSpeed(walkSpeed);
+                return;
+            }
+            if (Mathf.Abs(dx) > 0.22f || Mathf.Abs(dz) > 0.22f)
+            {
+                h = Mathf.Clamp(dx * 3.5f, -1f, 1f);
+                v = Mathf.Clamp(dz * 4.0f, -1f, 1f);
                 if (!isCrouching) speedMult = mouseNav.WantSprint ? 1.45f : 1.0f;
             }
             else
             {
                 Transform autoObj = mouseNav.AutoInteractTarget;
-                mouseNav.CancelNavigation(); stairPhase = 0;
+                mouseNav.CancelNavigation(); holoPathLine.positionCount = 0;
                 if (autoObj != null)
                 {
                     if (autoObj.GetComponent<ShelterChestStation>() != null) ShelterChestStation.OpenChest();
@@ -116,30 +98,62 @@ public class ShelterPlayerMover : MonoBehaviour
                 }
             }
         }
-        else stairPhase = 0;
+        else
+        {
+            holoPathLine.positionCount = 0;
+            // При ручной ходьбе A/D: если не зажата W (заход на заднюю линию лестницы) — держимся на передней линии Z = -0.45 мимо ступеней!
+            if (Mathf.Abs(h) > 0.05f && 0.1f > v && !onStairRamp)
+                v = Mathf.Clamp((-0.45f - transform.position.z) * 3.5f, -1f, 1f);
+        }
 
-        Vector3 move = new Vector3(h, 0f, v * 0.65f);
+        Vector3 move = new Vector3(h, 0f, v * 0.85f);
         if (move.sqrMagnitude > 1f) move.Normalize();
-
         if (move.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(new Vector3(move.x, 0f, move.z)), Time.deltaTime * 12f);
 
-        if (controller.isGrounded)
-        {
-            if (0f > verticalVel) verticalVel = -2f;
-            if (!isCrouching && Input.GetKeyDown(KeyCode.Space)) verticalVel = jumpForce;
-        }
+        if (controller.isGrounded) { if (0f > verticalVel) verticalVel = -2f; if (!isCrouching && Input.GetKeyDown(KeyCode.Space)) verticalVel = jumpForce; }
         verticalVel -= gravity * Time.deltaTime;
-
         controller.Move(new Vector3(move.x * walkSpeed * speedMult, verticalVel, move.z * walkSpeed * speedMult) * Time.deltaTime);
 
         Vector3 clamped = transform.position;
-        clamped.x = Mathf.Clamp(clamped.x, -7.1f, 7.1f);
-        clamped.z = Mathf.Clamp(clamped.z, -1.15f, 1.15f);
+        clamped.x = Mathf.Clamp(clamped.x, clamped.y > -2.0f ? -15.3f : -18.8f, 15.3f);
+        clamped.z = Mathf.Clamp(clamped.z, -0.95f, 1.05f);
         transform.position = clamped;
-
         SetAnimSpeed(new Vector2(move.x, move.z).magnitude * walkSpeed * speedMult);
     }
+
+    private List<Vector3> BuildMultiFloorWaypoints(float curY, float tgtY, Vector3 finalTgt)
+    {
+        var pts = new List<Vector3> { transform.position + Vector3.up * 0.15f };
+        float simY = curY, simX = transform.position.x;
+
+        while (!Mathf.Approximately(simY, tgtY))
+        {
+            float nextY = tgtY > simY ? simY + 4.0f : simY - 4.0f;
+            ShelterComplexExpander.GetShortestStairEndpoints(simY, nextY, simX, finalTgt.x, out float inX, out float outX);
+
+            // 1. Идём по передней свободной линии Z = -0.45 строго до X входа на лестницу (никогда не зацепим лестницу под углом!)
+            pts.Add(new Vector3(inX, simY + 0.15f, -0.45f));
+            // 2. Переходим на заднюю линию лестницы Z = +0.98
+            pts.Add(new Vector3(inX, simY + 0.15f, 0.98f));
+            // 3. Поднимаемся/спускаемся по наклонному трапу
+            pts.Add(new Vector3(outX, nextY + 0.15f, 0.98f));
+            // 4. Выходим обратно на переднюю свободную линию Z = -0.45
+            pts.Add(new Vector3(outX, nextY + 0.15f, -0.45f));
+
+            simY = nextY; simX = outX;
+        }
+        pts.Add(new Vector3(finalTgt.x, tgtY + 0.15f, Mathf.Clamp(finalTgt.z, -0.75f, 0.45f)));
+        return pts;
+    }
+
+    private void DrawHoloTrail(List<Vector3> pts)
+    {
+        holoPathLine.positionCount = pts.Count;
+        for (int i = 0; pts.Count > i; i++) holoPathLine.SetPosition(i, pts[i]);
+    }
+
+    void OnControllerColliderHit(ControllerColliderHit hit) => onStairRamp = hit.collider.name.StartsWith("PhysicalStairRamp");
 
     void OnGUI()
     {
@@ -148,30 +162,11 @@ public class ShelterPlayerMover : MonoBehaviour
         if (0f >= sp.z) return;
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = new Color(1f, 0.78f, 0.25f);
-        Rect r = new Rect(Mathf.Clamp(sp.x - 165f, 14f, Screen.width - 344f), Screen.height - sp.y - 16f, 330f, 28f);
+        Rect r = new Rect(Mathf.Clamp(sp.x - 230f, 14f, Screen.width - 474f), Screen.height - sp.y - 16f, 460f, 28f);
         GUI.color = new Color(0.06f, 0.08f, 0.11f, 0.96f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
-        GUI.Label(r, "⚠️ ТУДА НЕТ ПРОХОДА (НУЖЕН МОСТИК)", st);
+        GUI.Label(r, blockedReason, st);
     }
 
-    private void ToggleCrouch(bool crouch)
-    {
-        isCrouching = crouch;
-        controller.height = crouch ? 0.95f : 1.8f;
-        controller.center = new Vector3(0f, crouch ? 0.475f : 0.9f, 0f);
-        if (visualModel != null)
-        {
-            visualModel.localScale = crouch ? new Vector3(1.05f, 0.62f, 1.05f) : Vector3.one;
-            visualModel.localRotation = crouch ? Quaternion.Euler(16f, 0f, 0f) : Quaternion.identity;
-        }
-    }
-
-    private void SetAnimSpeed(float speed)
-    {
-        if (anim == null || anim.runtimeAnimatorController == null) return;
-        foreach (var p in anim.parameters)
-        {
-            if (p.type == AnimatorControllerParameterType.Float) anim.SetFloat(p.name, speed);
-            else if (p.type == AnimatorControllerParameterType.Bool) anim.SetBool(p.name, speed > 0.1f);
-        }
-    }
+    private void ToggleCrouch(bool crouch) { isCrouching = crouch; controller.height = crouch ? 0.95f : 1.8f; controller.center = new Vector3(0f, crouch ? 0.475f : 0.9f, 0f); if (visualModel != null) visualModel.localScale = crouch ? new Vector3(1.05f, 0.62f, 1.05f) : Vector3.one; }
+    private void SetAnimSpeed(float speed) { if (anim == null || anim.runtimeAnimatorController == null) return; foreach (var p in anim.parameters) { if (p.type == AnimatorControllerParameterType.Float) anim.SetFloat(p.name, speed); else if (p.type == AnimatorControllerParameterType.Bool) anim.SetBool(p.name, speed > 0.1f); } }
 }

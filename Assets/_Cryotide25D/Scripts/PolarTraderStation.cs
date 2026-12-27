@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Полярный торговец в левом зале у Реактора: общий пул всех ячеек отряда и доска «Особых заказов».
+/// Полярный торговец: свободный проход сквозь NPC, общий пул ресурсов базы и читаемая плашка уведомлений поверх окон.
 /// </summary>
 public class PolarTraderStation : MonoBehaviour
 {
@@ -12,25 +12,11 @@ public class PolarTraderStation : MonoBehaviour
     private string toastMsg = "";
     private float toastTimer;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void AutoSpawnTrader()
-    {
-        if (Object.FindFirstObjectByType<ShelterPlayerMover>() == null) return;
-        if (Object.FindFirstObjectByType<PolarTraderStation>() != null) return;
-
-        Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        GameObject trader = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        trader.name = "Polar_Trader_NPC";
-        // Ставим снабженца в левый зал у Реактора (далеко от Сундука и лестницы, без наложения зон [E])
-        trader.transform.position = new Vector3(-2.65f, 0.9f, -0.75f);
-        trader.transform.localScale = new Vector3(0.75f, 0.9f, 0.75f);
-        trader.GetComponent<Renderer>().material = new Material(lit) { color = new Color(0.58f, 0.36f, 0.14f) };
-        trader.AddComponent<PolarTraderStation>();
-    }
-
     void Start()
     {
         IsOpen = false;
+        var col = GetComponent<Collider>();
+        if (col != null) col.isTrigger = true;
         var mover = FindFirstObjectByType<ShelterPlayerMover>();
         if (mover != null) hero = mover.transform;
     }
@@ -41,7 +27,7 @@ public class PolarTraderStation : MonoBehaviour
         if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) { IsOpen = false; return; }
         if (ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen || ShelterInteractable.IsReadingArchive) return;
 
-        if (hero != null && 1.75f > Vector3.Distance(hero.position, transform.position) && Input.GetKeyDown(KeyCode.E))
+        if (hero != null && 1.85f > Vector3.Distance(hero.position, transform.position) && Input.GetKeyDown(KeyCode.E))
             IsOpen = !IsOpen;
     }
 
@@ -49,10 +35,11 @@ public class PolarTraderStation : MonoBehaviour
     {
         if (Camera.main == null) return;
 
+        GUI.depth = -25;
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = Color.white;
 
-        if (!IsOpen && !ShelterChestStation.IsOpen && hero != null && 1.75f > Vector3.Distance(hero.position, transform.position))
+        if (!IsOpen && !ShelterChestStation.IsOpen && hero != null && 1.85f > Vector3.Distance(hero.position, transform.position))
         {
             Vector3 sp = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.25f);
             if (sp.z > 0f)
@@ -62,16 +49,16 @@ public class PolarTraderStation : MonoBehaviour
                 if (GUI.Button(hr, "🧭 ПОЛЯРНЫЙ СНАБЖЕНЕЦ — ОБМЕН [E / КЛИК]", st)) IsOpen = true;
             }
         }
-        if (toastTimer > 0f)
-        {
-            Rect tr = new Rect(Screen.width * 0.5f - 280f, 82f, 560f, 30f);
-            GUI.color = new Color(0.10f, 0.38f, 0.26f, 0.96f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
-            GUI.Label(tr, toastMsg, st);
-        }
 
         if (IsOpen) DrawBarterWindow(st);
-    }
 
+        if (toastTimer > 0f)
+        {
+            Rect tr = new Rect(Screen.width * 0.5f - 290f, 40f, 580f, 32f);
+            GUI.color = new Color(0.08f, 0.42f, 0.28f, 0.99f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
+            GUI.Label(tr, toastMsg, st);
+        }
+    }
     private void DrawBarterWindow(GUIStyle st)
     {
         Cursor.visible = true;
@@ -79,7 +66,7 @@ public class PolarTraderStation : MonoBehaviour
 
         float totalPoolKg = ExpeditionBagData.StoredScrapKg + ExpeditionBagData.HeroBagWeight;
         float w = 740f, h = 415f;
-        Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
+        Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f + 16f, w, h);
         GUI.color = new Color(0.07f, 0.09f, 0.12f, 0.98f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
 
         GUI.Label(new Rect(win.x + 15, win.y + 10, w - 30, 26),

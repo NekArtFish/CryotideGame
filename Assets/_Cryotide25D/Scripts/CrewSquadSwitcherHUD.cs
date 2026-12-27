@@ -1,18 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Авто-панель отряда с портретами классов: сама подстраивается под любое количество модулей.
+/// Нижняя панель отряда с выровненными по высоте квадратными аватарками классов.
 /// </summary>
 public class CrewSquadSwitcherHUD : MonoBehaviour
 {
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void AutoSpawn()
-    {
-        if (Object.FindFirstObjectByType<ShelterPlayerMover>() == null) return;
-        if (Object.FindFirstObjectByType<CrewSquadSwitcherHUD>() != null) return;
-        new GameObject("CrewSquad_HUD_Controller").AddComponent<CrewSquadSwitcherHUD>();
-    }
-
     void Start() => CrewRosterState.ApplyActiveSuitTint();
 
     void OnGUI()
@@ -37,23 +29,24 @@ public class CrewSquadSwitcherHUD : MonoBehaviour
         {
             var op = CrewRosterState.Roster[i];
             bool active = (i == CrewRosterState.ActiveIndex);
-            Rect r = new Rect(x0 + 6f + i * (cardW + 4f), y0 + 6f, cardW, 40f);
+            Rect r = new Rect(x0 + 6f + i * (cardW + 4f), y0 + 6f, cardW, 42f);
 
             GUI.color = active ? new Color(0.14f, 0.56f, 0.78f, 1f) : new Color(0.10f, 0.15f, 0.21f, 1f);
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = Color.white;
 
             Texture2D avatar = OperativePortraitBank.GetPortrait(op.Id, op.SuitTint);
-            if (avatar != null) GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, 34f, 34f), avatar);
+            if (avatar != null)
+                GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, 36f, 36f), avatar, ScaleMode.ScaleAndCrop);
 
             btnSt.normal.textColor = active ? Color.white : new Color(0.75f, 0.88f, 0.96f);
             if (GUI.Button(r, "", GUIStyle.none)) CrewRosterState.SelectOperative(i);
-            GUI.Label(new Rect(r.x + 41f, r.y + 2f, r.width - 43f, 36f), $"{op.DisplayName}\n[{op.RoleTitle}]", btnSt);
+            GUI.Label(new Rect(r.x + 43f, r.y + 3f, r.width - 45f, 36f), $"{op.DisplayName}\n[{op.RoleTitle}]", btnSt);
         }
 
         GUIStyle perkSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         perkSt.normal.textColor = new Color(0.95f, 0.78f, 0.32f);
         var cur = CrewRosterState.Active;
-        GUI.Label(new Rect(x0 + 10f, y0 + 49f, panelW - 20f, 22f), $"★ {cur.DisplayName} ({cur.MaxWeight:F0} кг | {cur.BagSlots} яч.): {cur.PerkSummary}", perkSt);
+        GUI.Label(new Rect(x0 + 10f, y0 + 51f, panelW - 20f, 20f), $"★ {cur.DisplayName} ({cur.MaxWeight:F0} кг | {cur.BagSlots} яч.): {cur.PerkSummary}", perkSt);
     }
 }

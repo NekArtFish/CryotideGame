@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Контроллер узлов тактического стола «Янус»: вращающийся 3D-макет и разведённые кликабельные маяки.
+/// Контроллер узлов тактического стола «Янус»: вращающийся 3D-макет и неперекрывающиеся карточки маяков.
 /// </summary>
 public class JanusHoloTable : MonoBehaviour
 {
@@ -99,7 +99,7 @@ public class JanusHoloTable : MonoBehaviour
             }
             else
             {
-                turntable.Rotate(Vector3.up, 4.5f * Time.unscaledDeltaTime, Space.World);
+                turntable.Rotate(Vector3.up, 4.0f * Time.unscaledDeltaTime, Space.World);
             }
         }
 
@@ -107,10 +107,8 @@ public class JanusHoloTable : MonoBehaviour
         {
             if (nodeMarkers[i] == null) continue;
             bool sel = (i == selectedIndex);
-            float pulse = sel ? (1.22f + Mathf.Sin(Time.unscaledTime * 6f) * 0.18f) : 0.85f;
-            nodeMarkers[i].localScale = new Vector3(0.032f * pulse, 0.20f * pulse, 0.032f * pulse);
-            var rend = nodeMarkers[i].GetComponent<Renderer>();
-            if (rend != null) rend.material.color = sel ? new Color(1f, 0.62f, 0.10f, 1f) : new Color(0.55f, 0.95f, 1f, 1f);
+            float pulse = sel ? (1.20f + Mathf.Sin(Time.unscaledTime * 6f) * 0.15f) : 0.85f;
+            nodeMarkers[i].localScale = new Vector3(0.015f * pulse, 0.18f * pulse, 0.015f * pulse);
         }
     }
 
@@ -130,24 +128,40 @@ public class JanusHoloTable : MonoBehaviour
                 GUI.Label(new Rect(dx, dy + d * 16f, 85, 18), depths[d], depthStyle);
         }
 
-        GUIStyle cardBtn = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(6, 4, 4, 4) };
+        Rect[] rects = new Rect[Nodes.Length];
         for (int i = 0; Nodes.Length > i; i++)
         {
             if (nodeMarkers[i] == null) continue;
-            Vector3 sp = Camera.main.WorldToScreenPoint(nodeMarkers[i].position + Vector3.up * 0.16f);
+            Vector3 sp = Camera.main.WorldToScreenPoint(nodeMarkers[i].position + Vector3.up * 0.15f);
             if (0f > sp.z) continue;
-            float gy = Screen.height - sp.y;
+            rects[i] = new Rect(sp.x - 70f, Screen.height - sp.y - 30f, 144f, 58f);
+        }
+
+        // Расталкиваем 2D-плашки, если они перекрываются при вращении стола
+        for (int pass = 0; 3 > pass; pass++)
+            for (int i = 0; rects.Length > i; i++)
+                for (int j = i + 1; rects.Length > j; j++)
+                    if (rects[i].Overlaps(rects[j]))
+                    {
+                        float shiftY = (rects[i].y >= rects[j].y) ? 32f : -32f;
+                        rects[i].y += shiftY;
+                        rects[j].y -= shiftY;
+                    }
+
+        GUIStyle cardBtn = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(6, 4, 4, 4) };
+        for (int i = 0; Nodes.Length > i; i++)
+        {
+            if (rects[i].width <= 0f) continue;
             bool sel = (i == selectedIndex);
 
-            Rect boxRect = new Rect(sp.x - 68, gy - 26, 138, 50);
-            GUI.color = sel ? new Color(0.95f, 0.55f, 0.08f, 0.96f) : new Color(0.04f, 0.12f, 0.18f, 0.94f);
-            GUI.DrawTexture(boxRect, Texture2D.whiteTexture);
+            GUI.color = sel ? new Color(0.95f, 0.55f, 0.08f, 0.97f) : new Color(0.04f, 0.12f, 0.18f, 0.95f);
+            GUI.DrawTexture(rects[i], Texture2D.whiteTexture);
 
             GUI.color = Color.white;
             cardBtn.normal.textColor = sel ? Color.black : new Color(0.85f, 0.98f, 1f);
             string label = $"{(sel ? "▲ " : "△ ")}{Nodes[i].Name}\n{Nodes[i].Coords}\n{Nodes[i].ShortTag}";
 
-            if (GUI.Button(boxRect, label, cardBtn))
+            if (GUI.Button(rects[i], label, cardBtn))
             {
                 selectedIndex = i;
                 OnNodeClicked?.Invoke(i);

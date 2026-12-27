@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// Визуальный полировщик стола «Янус»: настоящий URP Bloom, кинематографический контраст и полумрак штаба.
+/// Визуальный полировщик стола «Янус»: ночной полумрак штаба, чистый аквариум глубин и URP Bloom.
 /// </summary>
 public class JanusVisualPolisher : MonoBehaviour
 {
@@ -18,13 +18,13 @@ public class JanusVisualPolisher : MonoBehaviour
         if (rubble != null && rubble.activeSelf) { hiddenRubble = rubble; hiddenRubble.SetActive(false); }
 
         if (!hasSavedAmbient) { savedAmbient = RenderSettings.ambientLight; hasSavedAmbient = true; }
-        RenderSettings.ambientLight = new Color(0.015f, 0.035f, 0.065f);
+        RenderSettings.ambientLight = new Color(0.01f, 0.02f, 0.04f);
 
         var mover = FindFirstObjectByType<ShelterPlayerMover>();
         if (mover != null)
         {
             Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material suitMat = new Material(lit) { color = new Color(0.06f, 0.09f, 0.13f) };
+            Material suitMat = new Material(lit) { color = new Color(0.05f, 0.07f, 0.10f) };
             suitMat.SetFloat("_Smoothness", 0.35f);
             foreach (var r in mover.GetComponentsInChildren<Renderer>()) r.material = suitMat;
         }
@@ -32,28 +32,31 @@ public class JanusVisualPolisher : MonoBehaviour
         if (Camera.main != null && Camera.main.TryGetComponent<UniversalAdditionalCameraData>(out var camData))
             camData.renderPostProcessing = true;
 
+        transform.localScale = new Vector3(1.85f, 0.42f, 0.90f);
+        transform.position = new Vector3(transform.position.x, 3.02f, transform.position.z);
+
         if (decorRoot != null) { decorRoot.SetActive(true); return; }
 
         decorRoot = new GameObject("Janus_Cinematic_Rig");
         SetupPostProcessingVolume(decorRoot.transform);
 
         Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        Material hullMat = new Material(litShader) { color = new Color(0.02f, 0.03f, 0.05f) };
+        Material hullMat = new Material(litShader) { color = new Color(0.015f, 0.022f, 0.035f) };
         hullMat.SetFloat("_Metallic", 0.88f); hullMat.SetFloat("_Smoothness", 0.78f);
         if (TryGetComponent<Renderer>(out var mainRend)) mainRend.material = hullMat;
 
-        // HDR-неоновая рамка крышки стола (даёт мягкое свечение через URP Bloom!)
-        Material neonCyan = CreateGlowMat(new Color(0.15f, 0.90f, 1f), 2.8f);
-        Vector3 topCenter = transform.position + Vector3.up * 0.38f;
-        CreateWorldBox(decorRoot.transform, topCenter + new Vector3(0f, 0f, 0.45f), new Vector3(1.88f, 0.012f, 0.012f), neonCyan);
-        CreateWorldBox(decorRoot.transform, topCenter + new Vector3(0f, 0f, -0.45f), new Vector3(1.88f, 0.012f, 0.012f), neonCyan);
-        CreateWorldBox(decorRoot.transform, topCenter + new Vector3(0.93f, 0f, 0f), new Vector3(0.012f, 0.012f, 0.90f), neonCyan);
-        CreateWorldBox(decorRoot.transform, topCenter + new Vector3(-0.93f, 0f, 0f), new Vector3(0.012f, 0.012f, 0.90f), neonCyan);
+        // Тонкая неоновая рамка по дну аквариума (3.34f), чтобы переднее стекло было чистым!
+        Material neonCyan = CreateGlowMat(new Color(0.10f, 0.78f, 1f), 1.45f);
+        Vector3 botCenter = new Vector3(transform.position.x, 3.34f, transform.position.z);
+        CreateWorldBox(decorRoot.transform, botCenter + new Vector3(0f, 0f, 0.42f), new Vector3(1.78f, 0.004f, 0.004f), neonCyan);
+        CreateWorldBox(decorRoot.transform, botCenter + new Vector3(0f, 0f, -0.42f), new Vector3(1.78f, 0.004f, 0.004f), neonCyan);
+        CreateWorldBox(decorRoot.transform, botCenter + new Vector3(0.89f, 0f, 0f), new Vector3(0.004f, 0.004f, 0.84f), neonCyan);
+        CreateWorldBox(decorRoot.transform, botCenter + new Vector3(-0.89f, 0f, 0f), new Vector3(0.004f, 0.004f, 0.84f), neonCyan);
 
-        Material darkSteel = new Material(litShader) { color = new Color(0.03f, 0.04f, 0.06f) };
-        Material arcticSkyGlass = CreateGlowMat(new Color(0.04f, 0.14f, 0.24f), 1.2f);
-        Material horizonGlow = CreateGlowMat(new Color(0.14f, 0.36f, 0.52f), 1.6f);
-        Material amberBeacon = CreateGlowMat(new Color(1f, 0.52f, 0.08f), 3.2f);
+        Material darkSteel = new Material(litShader) { color = new Color(0.02f, 0.028f, 0.04f) };
+        Material arcticSkyGlass = CreateGlowMat(new Color(0.02f, 0.06f, 0.11f), 0.35f);
+        Material horizonGlow = CreateGlowMat(new Color(0.05f, 0.14f, 0.22f), 0.45f);
+        Material amberBeacon = CreateGlowMat(new Color(1f, 0.48f, 0.06f), 2.4f);
 
         float wallZ = 1.34f, baseX = transform.position.x + 0.6f;
         CreateWorldBox(decorRoot.transform, new Vector3(baseX, 3.25f, wallZ), new Vector3(6.8f, 1.0f, 0.08f), darkSteel);
@@ -72,7 +75,7 @@ public class JanusVisualPolisher : MonoBehaviour
         rimObj.transform.SetParent(decorRoot.transform);
         rimObj.transform.position = holoCenter + new Vector3(0.1f, 0.45f, 0.1f);
         Light rim = rimObj.AddComponent<Light>();
-        rim.type = LightType.Point; rim.color = new Color(0.22f, 0.88f, 1f); rim.range = 2.5f; rim.intensity = 1.8f; rim.shadows = LightShadows.None;
+        rim.type = LightType.Point; rim.color = new Color(0.18f, 0.85f, 1f); rim.range = 2.4f; rim.intensity = 1.6f; rim.shadows = LightShadows.None;
     }
 
     private void SetupPostProcessingVolume(Transform parent)
@@ -84,17 +87,13 @@ public class JanusVisualPolisher : MonoBehaviour
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
         var bloom = profile.Add<Bloom>(true);
-        bloom.threshold.Override(0.85f);
-        bloom.intensity.Override(1.35f);
-        bloom.scatter.Override(0.68f);
+        bloom.threshold.Override(0.95f); bloom.intensity.Override(1.15f); bloom.scatter.Override(0.62f);
 
         var vignette = profile.Add<Vignette>(true);
-        vignette.intensity.Override(0.32f);
-        vignette.smoothness.Override(0.45f);
+        vignette.intensity.Override(0.42f); vignette.smoothness.Override(0.50f);
 
         var tone = profile.Add<Tonemapping>(true);
         tone.mode.Override(TonemappingMode.ACES);
-
         vol.profile = profile;
     }
 
@@ -102,8 +101,7 @@ public class JanusVisualPolisher : MonoBehaviour
     {
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         Material m = new Material(lit) { color = baseCol };
-        m.EnableKeyword("_EMISSION");
-        m.SetColor("_EmissionColor", baseCol * emissionIntensity);
+        m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", baseCol * emissionIntensity);
         return m;
     }
 

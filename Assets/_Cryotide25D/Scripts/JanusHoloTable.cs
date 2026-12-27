@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Контроллер узлов тактического стола «Янус»: вращающийся 3D-макет и неперекрывающиеся карточки маяков.
+/// Контроллер узлов тактического стола «Янус»: 3D-макет, привязанная шкала глубин и неперекрывающиеся маяки.
 /// </summary>
 public class JanusHoloTable : MonoBehaviour
 {
@@ -64,7 +64,7 @@ public class JanusHoloTable : MonoBehaviour
     };
 
     public Action<int> OnNodeClicked;
-    public Vector3 HoloCenterWorld => transform.position + Vector3.up * 0.44f;
+    public Vector3 HoloCenterWorld => new Vector3(transform.position.x, 3.64f, transform.position.z);
 
     private GameObject holoRoot;
     private Transform turntable;
@@ -97,10 +97,7 @@ public class JanusHoloTable : MonoBehaviour
                 float dragX = Input.GetAxis("Mouse X");
                 turntable.Rotate(Vector3.up, -dragX * 160f * Time.unscaledDeltaTime, Space.World);
             }
-            else
-            {
-                turntable.Rotate(Vector3.up, 4.0f * Time.unscaledDeltaTime, Space.World);
-            }
+            else turntable.Rotate(Vector3.up, 4.0f * Time.unscaledDeltaTime, Space.World);
         }
 
         for (int i = 0; Nodes.Length > i; i++)
@@ -117,15 +114,18 @@ public class JanusHoloTable : MonoBehaviour
         if (holoRoot == null || !holoRoot.activeSelf || Camera.main == null || nodeMarkers == null) return;
 
         GUI.depth = 0;
-        Vector3 depthAnchor = Camera.main.WorldToScreenPoint(HoloCenterWorld + new Vector3(-0.78f, 0.18f, -0.32f));
-        if (depthAnchor.z > 0f)
+        Transform scaleAnchor = holoRoot.transform.Find("Holo_Turntable/Janus_DepthScale_Anchor");
+        if (scaleAnchor != null)
         {
-            float dx = depthAnchor.x - 75f, dy = Screen.height - depthAnchor.y;
-            GUIStyle depthStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold };
+            GUIStyle depthStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             depthStyle.normal.textColor = new Color(0.75f, 0.95f, 1f, 0.95f);
-            string[] depths = { "0 m  ────", "-500 m  ──", "-1,000 m ─", "-2,000 m ─", "-4,000 m ─", "-6,000 m ─" };
+            string[] depths = { "0 m", "-500 m", "-1,000 m", "-2,000 m", "-4,000 m", "-6,000 m" };
             for (int d = 0; depths.Length > d; d++)
-                GUI.Label(new Rect(dx, dy + d * 16f, 85, 18), depths[d], depthStyle);
+            {
+                Vector3 wp = scaleAnchor.TransformPoint(new Vector3(-0.015f, -d * 0.048f, 0f));
+                Vector3 sp = Camera.main.WorldToScreenPoint(wp);
+                if (sp.z > 0f) GUI.Label(new Rect(sp.x - 68f, Screen.height - sp.y - 9f, 64f, 18f), depths[d], depthStyle);
+            }
         }
 
         Rect[] rects = new Rect[Nodes.Length];
@@ -137,7 +137,6 @@ public class JanusHoloTable : MonoBehaviour
             rects[i] = new Rect(sp.x - 70f, Screen.height - sp.y - 30f, 144f, 58f);
         }
 
-        // Расталкиваем 2D-плашки, если они перекрываются при вращении стола
         for (int pass = 0; 3 > pass; pass++)
             for (int i = 0; rects.Length > i; i++)
                 for (int j = i + 1; rects.Length > j; j++)

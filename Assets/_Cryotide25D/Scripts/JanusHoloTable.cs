@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Контроллер узлов тактического стола «Янус»: вращающийся 3D-макет (авто + ЛКМ), кликабельные метки в пределах стола.
+/// Контроллер узлов тактического стола «Янус»: вращающийся 3D-макет и разведённые кликабельные маяки.
 /// </summary>
 public class JanusHoloTable : MonoBehaviour
 {
@@ -33,7 +33,7 @@ public class JanusHoloTable : MonoBehaviour
             PressureHazard = "SURFACE (-34°C)",
             StormWindow = "04:40 ДО БУРИ",
             SceneName = "Sector_B7",
-            LocalPos = new Vector3(-0.34f, 0.24f, 0.14f)
+            LocalPos = new Vector3(-0.48f, 0.24f, 0.16f)
         },
         new ExpeditionNode
         {
@@ -46,7 +46,7 @@ public class JanusHoloTable : MonoBehaviour
             PressureHazard = "EXTREME (SUBMERSIBLE)",
             StormWindow = "03:15 ДО БУРИ",
             SceneName = "Sector_B7",
-            LocalPos = new Vector3(-0.02f, 0.06f, -0.06f)
+            LocalPos = new Vector3(0.02f, 0.06f, -0.18f)
         },
         new ExpeditionNode
         {
@@ -59,12 +59,12 @@ public class JanusHoloTable : MonoBehaviour
             PressureHazard = "GALE WIND (-41°C)",
             StormWindow = "05:10 ДО БУРИ",
             SceneName = "Sector_B7",
-            LocalPos = new Vector3(0.35f, 0.22f, 0.10f)
+            LocalPos = new Vector3(0.48f, 0.22f, 0.12f)
         }
     };
 
     public Action<int> OnNodeClicked;
-    public Vector3 HoloCenterWorld => transform.position + Vector3.up * 0.50f;
+    public Vector3 HoloCenterWorld => transform.position + Vector3.up * 0.44f;
 
     private GameObject holoRoot;
     private Transform turntable;
@@ -99,7 +99,7 @@ public class JanusHoloTable : MonoBehaviour
             }
             else
             {
-                turntable.Rotate(Vector3.up, 7.5f * Time.unscaledDeltaTime, Space.World);
+                turntable.Rotate(Vector3.up, 4.5f * Time.unscaledDeltaTime, Space.World);
             }
         }
 
@@ -107,10 +107,10 @@ public class JanusHoloTable : MonoBehaviour
         {
             if (nodeMarkers[i] == null) continue;
             bool sel = (i == selectedIndex);
-            float pulse = sel ? (1.25f + Mathf.Sin(Time.unscaledTime * 6f) * 0.2f) : 0.85f;
-            nodeMarkers[i].localScale = new Vector3(0.035f * pulse, 0.22f * pulse, 0.035f * pulse);
+            float pulse = sel ? (1.22f + Mathf.Sin(Time.unscaledTime * 6f) * 0.18f) : 0.85f;
+            nodeMarkers[i].localScale = new Vector3(0.032f * pulse, 0.20f * pulse, 0.032f * pulse);
             var rend = nodeMarkers[i].GetComponent<Renderer>();
-            if (rend != null) rend.material.color = sel ? new Color(1f, 0.65f, 0.1f, 1f) : new Color(0.55f, 0.95f, 1f, 1f);
+            if (rend != null) rend.material.color = sel ? new Color(1f, 0.62f, 0.10f, 1f) : new Color(0.55f, 0.95f, 1f, 1f);
         }
     }
 
@@ -119,28 +119,27 @@ public class JanusHoloTable : MonoBehaviour
         if (holoRoot == null || !holoRoot.activeSelf || Camera.main == null || nodeMarkers == null) return;
 
         GUI.depth = 0;
-        Vector3 depthAnchor = Camera.main.WorldToScreenPoint(HoloCenterWorld + new Vector3(-0.88f, 0.22f, -0.35f));
+        Vector3 depthAnchor = Camera.main.WorldToScreenPoint(HoloCenterWorld + new Vector3(-0.78f, 0.18f, -0.32f));
         if (depthAnchor.z > 0f)
         {
-            float dx = depthAnchor.x - 75f;
-            float dy = Screen.height - depthAnchor.y;
+            float dx = depthAnchor.x - 75f, dy = Screen.height - depthAnchor.y;
             GUIStyle depthStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold };
             depthStyle.normal.textColor = new Color(0.75f, 0.95f, 1f, 0.95f);
             string[] depths = { "0 m  ────", "-500 m  ──", "-1,000 m ─", "-2,000 m ─", "-4,000 m ─", "-6,000 m ─" };
             for (int d = 0; depths.Length > d; d++)
-                GUI.Label(new Rect(dx, dy + d * 18f, 85, 18), depths[d], depthStyle);
+                GUI.Label(new Rect(dx, dy + d * 16f, 85, 18), depths[d], depthStyle);
         }
 
         GUIStyle cardBtn = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(6, 4, 4, 4) };
         for (int i = 0; Nodes.Length > i; i++)
         {
             if (nodeMarkers[i] == null) continue;
-            Vector3 sp = Camera.main.WorldToScreenPoint(nodeMarkers[i].position + Vector3.up * 0.18f);
+            Vector3 sp = Camera.main.WorldToScreenPoint(nodeMarkers[i].position + Vector3.up * 0.16f);
             if (0f > sp.z) continue;
             float gy = Screen.height - sp.y;
             bool sel = (i == selectedIndex);
 
-            Rect boxRect = new Rect(sp.x - 74, gy - 28, 152, 54);
+            Rect boxRect = new Rect(sp.x - 68, gy - 26, 138, 50);
             GUI.color = sel ? new Color(0.95f, 0.55f, 0.08f, 0.96f) : new Color(0.04f, 0.12f, 0.18f, 0.94f);
             GUI.DrawTexture(boxRect, Texture2D.whiteTexture);
 

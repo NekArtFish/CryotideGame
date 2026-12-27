@@ -30,6 +30,7 @@ public class ShelterChestStation : MonoBehaviour
 
     void OnGUI()
     {
+        if (ShelterInteractable.IsReadingArchive) return;
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = Color.white;
 

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль 2: Контроллер лука «Сизигия» [ЛКМ] — колчан гидро-стрел (5 шт.), отмена по [ПКМ] и контрастный HUD.
+/// Модуль 2: Контроллер лука «Сизигия» — прицеливание на [ПКМ] (или через переключатель в HUD) без конфликта с ходьбой ЛКМ.
 /// </summary>
 [RequireComponent(typeof(BowAimVisualizer))]
 public class SyzygyBowCombat : MonoBehaviour
@@ -12,6 +12,7 @@ public class SyzygyBowCombat : MonoBehaviour
     public int maxArrows = 5;
 
     public static int CurrentArrows { get; set; } = 5;
+    public static bool BowModeToggled { get; private set; }
     public string LastShotMessage { get; private set; } = "";
     public float MessageTimer { get; private set; }
 
@@ -20,11 +21,13 @@ public class SyzygyBowCombat : MonoBehaviour
     private BowBallistics.TrajectoryResult lastTraj;
     private float chargeTimer;
     private bool isCharging;
+    private int activeMouseBtn = 1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticStateOnPlay()
     {
         CurrentArrows = 5;
+        BowModeToggled = false;
         SyzygyArrowProjectile.SavedRaidArrows.Clear();
     }
 
@@ -39,32 +42,31 @@ public class SyzygyBowCombat : MonoBehaviour
 
     public void NotifyArrowImpact(string msg) { LastShotMessage = msg; MessageTimer = 2.6f; }
 
-    public bool TryPickUpArrow()
-    {
-        if (CurrentArrows >= maxArrows) { NotifyArrowImpact("⚠️ Колчан полон (5/5 гидро-стрел)!"); return false; }
-        CurrentArrows++;
-        NotifyArrowImpact($"💧 Гидро-стрела в колчане ({CurrentArrows}/{maxArrows})");
-        return true;
-    }
-
     void Update()
     {
         if (HackingTerminal.IsHackingNow || SectorB7InteractiveZones.IsLootWindowOpen || StormAndWeightSystem.IsInventoryOpen) return;
 
-        if (Input.GetMouseButtonDown(0) && !SectorParanoiaAndBodies.IsDraggingBody)
+        if (Input.GetKeyDown(KeyCode.R)) BowModeToggled = !BowModeToggled;
+
+        int aimBtn = BowModeToggled ? 0 : 1;
+        int cancelBtn = BowModeToggled ? 1 : 0;
+
+        if (!isCharging && Input.GetMouseButtonDown(aimBtn) && !SectorParanoiaAndBodies.IsDraggingBody)
         {
-            if (0 >= CurrentArrows) { NotifyArrowImpact("⚠️ Колчан пуст (0/5)! Подберите стрелы [E]"); return; }
-            isCharging = true; chargeTimer = 0f;
+            // Игнорируем клик по самой кнопке HUD в левом верхнем углу
+            if (aimBtn == 0 && 300f > Input.mousePosition.x && Input.mousePosition.y > Screen.height - 210f) return;
+            if (0 >= CurrentArrows) { NotifyArrowImpact("⚠️ Колчан пуст (0/5)! Скрафтите стрелы на базе"); return; }
+            isCharging = true; activeMouseBtn = aimBtn; chargeTimer = 0f;
             Time.timeScale = slowMoScale; Time.fixedDeltaTime = 0.02f * Time.timeScale;
         }
 
         if (isCharging)
         {
-            if (Input.GetMouseButtonDown(1)) { CancelAiming(); return; }
+            if (Input.GetMouseButtonDown(cancelBtn) || Input.GetKeyDown(KeyCode.Escape)) { CancelAiming(); return; }
             chargeTimer = Mathf.Min(maxChargeTime, chargeTimer + Time.unscaledDeltaTime);
             float ratio = chargeTimer / maxChargeTime;
             UpdateAim(ratio);
-            if (Input.GetMouseButtonUp(0)) { Fire(ratio); CancelAiming(); }
+            if (Input.GetMouseButtonUp(activeMouseBtn)) { Fire(ratio); CancelAiming(); }
         }
 
         if (MessageTimer > 0f) MessageTimer -= Time.unscaledDeltaTime;
@@ -104,9 +106,12 @@ public class SyzygyBowCombat : MonoBehaviour
     {
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = CurrentArrows > 0 ? new Color(0.28f, 0.96f, 1f) : new Color(1f, 0.38f, 0.38f);
+
         Rect r = new Rect(18, 134, 265, 28);
-        GUI.color = new Color(0.08f, 0.11f, 0.15f, 0.96f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
-        GUI.Label(r, $"💧 ГИДРО-СТРЕЛЫ: {CurrentArrows} / {maxArrows}", st);
+        GUI.color = BowModeToggled ? new Color(0.55f, 0.24f, 0.06f, 0.98f) : new Color(0.08f, 0.11f, 0.15f, 0.96f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
+        string modeTag = BowModeToggled ? "🏹 ЛУК [ЛКМ] (ВКЛ)" : $"💧 СТРЕЛЫ: {CurrentArrows}/{maxArrows} [ПКМ]";
+        if (GUI.Button(r, modeTag, st)) BowModeToggled = !BowModeToggled;
 
         if (MessageTimer > 0f && !string.IsNullOrEmpty(LastShotMessage) && cam != null)
         {

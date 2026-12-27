@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль навигации одной мышкой (Point & Click в стиле TWoM): клик по полу/станции/тени с маркером цели.
+/// Модуль навигации одной мышкой (Point & Click в стиле TWoM): клик по полу/станции/тени без конфликта с луком.
 /// </summary>
 public class PointAndClickNavigator : MonoBehaviour
 {
@@ -34,8 +34,7 @@ public class PointAndClickNavigator : MonoBehaviour
         ringMarker.name = "MouseMove_TargetMarker";
         Destroy(ringMarker.GetComponent<Collider>());
         ringMarker.transform.localScale = new Vector3(0.45f, 0.015f, 0.45f);
-        Shader unlit = Shader.Find("Sprites/Default");
-        ringMarker.GetComponent<Renderer>().material = new Material(unlit) { color = new Color(0.20f, 0.92f, 1f, 0.85f) };
+        ringMarker.GetComponent<Renderer>().material = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.20f, 0.92f, 1f, 0.85f) };
         ringMarker.SetActive(false);
     }
 
@@ -54,6 +53,8 @@ public class PointAndClickNavigator : MonoBehaviour
             HackingTerminal.IsHackingNow || SectorB7InteractiveZones.IsLootWindowOpen || StormAndWeightSystem.IsInventoryOpen)
         { CancelNavigation(); return; }
 
+        if (SyzygyBowCombat.BowModeToggled) { CancelNavigation(); return; }
+
         if (Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.1f || Mathf.Abs(Input.GetAxisRaw("Vertical")) > 0.1f)
         { CancelNavigation(); return; }
 
@@ -65,14 +66,14 @@ public class PointAndClickNavigator : MonoBehaviour
 
         if (Input.GetMouseButtonUp(0) && Camera.main != null)
         {
-            // Игнорируем клики по верхним кнопкам HUD
             if (Input.mousePosition.y > Screen.height - 55f) return;
+            if (300f > Input.mousePosition.x && Input.mousePosition.y > Screen.height - 210f) return;
 
             float holdTime = Time.unscaledTime - mouseDownTime;
             float dragDist = Vector2.Distance(mouseDownPos, Input.mousePosition);
-            if (0.20f >= holdTime && 12f >= dragDist)
+            if (0.25f >= holdTime && 15f >= dragDist)
             {
-                bool isDoubleClick = (0.32f >= Time.unscaledTime - lastClickTime);
+                bool isDoubleClick = (0.34f >= Time.unscaledTime - lastClickTime);
                 lastClickTime = Time.unscaledTime;
                 ProcessClick(isDoubleClick);
             }
@@ -119,7 +120,6 @@ public class PointAndClickNavigator : MonoBehaviour
             }
         }
 
-        // Если кликнули в пустое пространство коридора — проецируем на плоскость персонажа
         Plane p = new Plane(Vector3.forward, new Vector3(0f, 0f, transform.position.z));
         if (p.Raycast(ray, out float dist))
         {
@@ -141,4 +141,3 @@ public class PointAndClickNavigator : MonoBehaviour
         }
     }
 }
-

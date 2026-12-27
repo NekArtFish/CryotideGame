@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Интерактивный Сундук Склада: Drag & Drop мышью по ячейкам + быстрый клик и разблокировка курсора.
+/// Интерактивный Сундук Склада: Drag & Drop мышью по ячейкам, разблокировка курсора и свободный проход к лестнице.
 /// </summary>
 public class ShelterChestStation : MonoBehaviour
 {
@@ -21,6 +21,8 @@ public class ShelterChestStation : MonoBehaviour
 
     void Start()
     {
+        // Сдвигаем сундук левее, чтобы он не перекрывал нижнюю ступеньку лестницы на 2-й этаж
+        transform.position = new Vector3(4.60f, 0.45f, 0.65f);
         var mover = FindFirstObjectByType<ShelterPlayerMover>();
         if (mover != null) kira = mover.transform;
     }
@@ -30,7 +32,7 @@ public class ShelterChestStation : MonoBehaviour
         if (toastTimer > 0f) toastTimer -= Time.deltaTime;
         if (Input.GetKeyDown(KeyCode.I)) { IsOpen = !IsOpen; isDragging = false; }
         if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) { IsOpen = false; isDragging = false; }
-        if (!IsOpen && kira != null && 1.8f > Vector3.Distance(kira.position, transform.position) && Input.GetKeyDown(KeyCode.E)) IsOpen = true;
+        if (!IsOpen && kira != null && 1.85f > Vector3.Distance(kira.position, transform.position) && Input.GetKeyDown(KeyCode.E)) IsOpen = true;
     }
 
     void OnGUI()
@@ -50,7 +52,7 @@ public class ShelterChestStation : MonoBehaviour
         GUI.color = new Color(0.55f, 0.36f, 0.10f, 0.98f); GUI.DrawTexture(chestBtn, Texture2D.whiteTexture); GUI.color = Color.white;
         if (GUI.Button(chestBtn, $"📦 СКЛАД УР.{ExpeditionBagData.ChestLevel} [I]", st)) { IsOpen = !IsOpen; isDragging = false; }
 
-        if (!IsOpen && kira != null && 1.8f > Vector3.Distance(kira.position, transform.position) && Camera.main != null)
+        if (!IsOpen && kira != null && 1.85f > Vector3.Distance(kira.position, transform.position) && Camera.main != null)
         {
             Vector3 sp = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.15f);
             if (sp.z > 0f)
@@ -108,7 +110,7 @@ public class ShelterChestStation : MonoBehaviour
             if (!s.IsEmpty && !beingDragged)
             {
                 GUI.color = cell.Contains(mp) ? new Color(0.32f, 0.52f, 0.68f) : new Color(0.18f, 0.28f, 0.38f);
-                GUI.Box(cell, $"{s.name}\n({s.kg:F1} кг)\n[Тяни / Клик]", cellSt);
+                GUI.Box(cell, $"{s.name}\n({s.kg:F1} кг)\n[Тяни]", cellSt);
                 GUI.color = Color.white;
                 if (e.type == EventType.MouseDown && e.button == 0 && cell.Contains(mp))
                 { isDragging = true; dragFromHero = true; dragIndex = i; dragItem = s; e.Use(); }
@@ -136,15 +138,8 @@ public class ShelterChestStation : MonoBehaviour
 
         if (isDragging && e.type == EventType.MouseUp && e.button == 0)
         {
-            // Клик без перетаскивания или перетаскивание на противоположную панель переносит ровно 1 выбранный предмет!
-            if (dragFromHero && (chestArea.Contains(mp) || !heroArea.Contains(mp) || 4f > Vector2.Distance(mp, mp)))
-            {
-                if (chestArea.Contains(mp)) ExpeditionBagData.TransferHeroSlotToChest(dragIndex);
-            }
-            else if (!dragFromHero && heroArea.Contains(mp))
-            {
-                ExpeditionBagData.TransferChestSlotToHero(dragIndex);
-            }
+            if (dragFromHero && chestArea.Contains(mp)) ExpeditionBagData.TransferHeroSlotToChest(dragIndex);
+            else if (!dragFromHero && heroArea.Contains(mp)) ExpeditionBagData.TransferChestSlotToHero(dragIndex);
             isDragging = false;
             e.Use();
         }

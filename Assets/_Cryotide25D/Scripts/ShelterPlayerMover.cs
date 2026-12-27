@@ -38,7 +38,7 @@ public class ShelterPlayerMover : MonoBehaviour
     void Update()
     {
         if (blockedMsgTimer > 0f) blockedMsgTimer -= Time.deltaTime;
-        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen) { SetAnimSpeed(0f); return; }
+        if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen) { SetAnimSpeed(0f); return; }
 
         if (Input.GetKeyDown(KeyCode.C)) ToggleCrouch(!isCrouching);
 

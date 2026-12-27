@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль 2: Контроллер лука «Сизигия» — прицеливание на [ПКМ] (или через переключатель в HUD) без конфликта с ходьбой ЛКМ.
+/// Модуль 2: Контроллер лука «Сизигия» — прицеливание на [ПКМ] (или HUD) и 3 типа наконечников [1/2/3].
 /// </summary>
 [RequireComponent(typeof(BowAimVisualizer))]
 public class SyzygyBowCombat : MonoBehaviour
@@ -47,15 +47,17 @@ public class SyzygyBowCombat : MonoBehaviour
         if (HackingTerminal.IsHackingNow || SectorB7InteractiveZones.IsLootWindowOpen || StormAndWeightSystem.IsInventoryOpen) return;
 
         if (Input.GetKeyDown(KeyCode.R)) BowModeToggled = !BowModeToggled;
+        if (Input.GetKeyDown(KeyCode.Alpha1)) SyzygyArrowTypes.Select(SyzygyArrowTypes.ArrowKind.Hydro);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) SyzygyArrowTypes.Select(SyzygyArrowTypes.ArrowKind.Emp);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) SyzygyArrowTypes.Select(SyzygyArrowTypes.ArrowKind.Grapple);
 
         int aimBtn = BowModeToggled ? 0 : 1;
         int cancelBtn = BowModeToggled ? 1 : 0;
 
         if (!isCharging && Input.GetMouseButtonDown(aimBtn) && !SectorParanoiaAndBodies.IsDraggingBody)
         {
-            // Игнорируем клик по самой кнопке HUD в левом верхнем углу
-            if (aimBtn == 0 && 300f > Input.mousePosition.x && Input.mousePosition.y > Screen.height - 210f) return;
-            if (0 >= CurrentArrows) { NotifyArrowImpact("⚠️ Колчан пуст (0/5)! Скрафтите стрелы на базе"); return; }
+            if (aimBtn == 0 && 300f > Input.mousePosition.x && Input.mousePosition.y > Screen.height - 245f) return;
+            if (!CanFireCurrentKind()) return;
             isCharging = true; activeMouseBtn = aimBtn; chargeTimer = 0f;
             Time.timeScale = slowMoScale; Time.fixedDeltaTime = 0.02f * Time.timeScale;
         }
@@ -70,6 +72,16 @@ public class SyzygyBowCombat : MonoBehaviour
         }
 
         if (MessageTimer > 0f) MessageTimer -= Time.unscaledDeltaTime;
+    }
+
+    private bool CanFireCurrentKind()
+    {
+        if (0 >= CurrentArrows) { NotifyArrowImpact("⚠️ Колчан пуст (0/5)! Скрафтите стрелы на базе"); return false; }
+        if (SyzygyArrowTypes.CurrentKind == SyzygyArrowTypes.ArrowKind.Emp && 0 >= SyzygyArrowTypes.EmpCharges)
+        { NotifyArrowImpact("⚠️ Нет ЭМИ-зарядов! Скрафтите на верстаке базы"); return false; }
+        if (SyzygyArrowTypes.CurrentKind == SyzygyArrowTypes.ArrowKind.Grapple && 0 >= SyzygyArrowTypes.GrappleSpools)
+        { NotifyArrowImpact("⚠️ Нет Гарпун-катушек! Скрафтите на верстаке базы"); return false; }
+        return true;
     }
 
     private void CancelAiming() { visualizer.HideAim(); isCharging = false; Time.timeScale = 1f; Time.fixedDeltaTime = 0.02f; }
@@ -91,15 +103,22 @@ public class SyzygyBowCombat : MonoBehaviour
 
     private void Fire(float ratio)
     {
-        if (0 >= CurrentArrows) return;
+        if (!CanFireCurrentKind()) return;
         CurrentArrows--;
+        var kind = SyzygyArrowTypes.CurrentKind;
+        if (kind == SyzygyArrowTypes.ArrowKind.Emp) SyzygyArrowTypes.EmpCharges--;
+        else if (kind == SyzygyArrowTypes.ArrowKind.Grapple) SyzygyArrowTypes.GrappleSpools--;
+
         bool syzygy = (ratio >= 0.85f) || lastTraj.HasAnyTarget;
         string msg = "";
-        if (lastTraj.TargetDroid != null && !lastTraj.TargetDroid.IsDowned) msg = "⚡ ДРОИД ОБЕСТОЧЕН! Спрячьте корпус [F]!";
-        else if (lastTraj.TargetCamera != null) msg = "📹 КАМЕРА РАЗБИТА!";
-        else if (lastTraj.TargetTurret != null) msg = "⚡ ТУРЕЛЬ ВЫВЕДЕНА ИЗ СТРОЯ!";
-        else if (lastTraj.TargetPipe != null) msg = "💧 ТРУБА ПРОБИТА — ПОЛ ЗАМКНУТ!";
-        SyzygyArrowProjectile.Spawn(lastTraj, syzygy, this, msg);
+        if (kind == SyzygyArrowTypes.ArrowKind.Hydro)
+        {
+            if (lastTraj.TargetDroid != null && !lastTraj.TargetDroid.IsDowned) msg = "⚡ ДРОИД ОБЕСТОЧЕН! Спрячьте корпус [F]!";
+            else if (lastTraj.TargetCamera != null) msg = "📹 КАМЕРА РАЗБИТА!";
+            else if (lastTraj.TargetTurret != null) msg = "⚡ ТУРЕЛЬ ВЫВЕДЕНА ИЗ СТРОЯ!";
+            else if (lastTraj.TargetPipe != null) msg = "💧 ТРУБА ПРОБИТА — ПОЛ ЗАМКНУТ!";
+        }
+        SyzygyArrowProjectile.Spawn(lastTraj, syzygy, this, msg, kind);
     }
 
     void OnGUI()
@@ -112,6 +131,20 @@ public class SyzygyBowCombat : MonoBehaviour
         GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
         string modeTag = BowModeToggled ? "🏹 ЛУК [ЛКМ] (ВКЛ)" : $"💧 СТРЕЛЫ: {CurrentArrows}/{maxArrows} [ПКМ]";
         if (GUI.Button(r, modeTag, st)) BowModeToggled = !BowModeToggled;
+
+        // Панель выбора 3 наконечников [1 / 2 / 3]
+        GUIStyle tabSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        string[] names = { "[1] 💧 ГИДРО", $"[2] ⚡ ЭМИ ({SyzygyArrowTypes.EmpCharges})", $"[3] 🪝 ТРОС ({SyzygyArrowTypes.GrappleSpools})" };
+        float tw = 86f;
+        for (int i = 0; 3 > i; i++)
+        {
+            bool sel = ((int)SyzygyArrowTypes.CurrentKind == i);
+            Rect tr = new Rect(18 + i * (tw + 3.5f), 166, tw, 24);
+            GUI.color = sel ? new Color(0.16f, 0.55f, 0.78f, 0.98f) : new Color(0.08f, 0.11f, 0.15f, 0.94f);
+            GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
+            tabSt.normal.textColor = sel ? Color.white : new Color(0.75f, 0.88f, 0.95f);
+            if (GUI.Button(tr, names[i], tabSt)) SyzygyArrowTypes.Select((SyzygyArrowTypes.ArrowKind)i);
+        }
 
         if (MessageTimer > 0f && !string.IsNullOrEmpty(LastShotMessage) && cam != null)
         {

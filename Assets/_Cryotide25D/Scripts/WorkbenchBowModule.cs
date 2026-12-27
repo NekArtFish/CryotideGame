@@ -63,7 +63,7 @@ public class WorkbenchBowModule : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        float w = 560f, h = 365f;
+        float w = 560f, h = 405f;
         Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
         GUI.color = new Color(0.07f, 0.09f, 0.12f, 0.98f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
 
@@ -116,8 +116,16 @@ public class WorkbenchBowModule : MonoBehaviour
                 ShowMsg("♻️ Из партии лома извлечён конденсат (+18% Талассы) и +1 титановая стрела!");
             }
         }
+        // 5. Крафт спец-наконечников: +1 ЭМИ-заряд и +1 Гарпун-катушка за 5 кг лома
+        if (GUI.Button(new Rect(win.x + 24, win.y + 258, w - 48, 34),
+            $"⚡ СКРАФТИТЬ +1 ЭМИ И +1 ГАРПУН-КАТУШКУ (5 кг лома | ЭМИ: {SyzygyArrowTypes.EmpCharges}, Трос: {SyzygyArrowTypes.GrappleSpools})"))
+        {
+            if (!ExpeditionBagData.TryConsumeScrap(5f)) ShowMsg("⚠️ Нужно 5 кг титанового лома на складе.");
+            else { SyzygyArrowTypes.EmpCharges++; SyzygyArrowTypes.GrappleSpools++; ShowMsg("⚡ Скрафчены +1 ЭМИ-заряд и +1 Гарпун-катушка!"); }
+        }
 
-        if (GUI.Button(new Rect(win.x + w * 0.5f - 120f, win.y + 295f, 240f, 42f), "ЗАКРЫТЬ ВЕРСТАК [ESC]")) IsOpen = false;
+
+        if (GUI.Button(new Rect(win.x + w * 0.5f - 120f, win.y + 345f, 240f, 42f), "ЗАКРЫТЬ ВЕРСТАК [ESC]")) IsOpen = false;
     }
 
     private void ShowMsg(string msg) { feedbackText = msg; feedbackTimer = 3.2f; }

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Контроллер узлов тактического стола «Янус»: 3D-макет, привязанная шкала глубин и неперекрывающиеся маяки.
+/// Контроллер узлов тактического стола «Янус»: вращение ЛКМ, сдвиг ПКМ, зум колёсиком мыши и неперекрывающиеся маяки.
 /// </summary>
 public class JanusHoloTable : MonoBehaviour
 {
@@ -70,6 +70,9 @@ public class JanusHoloTable : MonoBehaviour
     private Transform turntable;
     private Transform[] nodeMarkers;
     private int selectedIndex = 0;
+    private float targetZoom = 1.0f;
+    private float currentZoom = 1.0f;
+    private Vector3 panOffset = Vector3.zero;
 
     public void SetVisible(bool active)
     {
@@ -79,6 +82,8 @@ public class JanusHoloTable : MonoBehaviour
         if (holoRoot != null)
         {
             holoRoot.SetActive(active);
+            targetZoom = currentZoom = 1.0f;
+            panOffset = Vector3.zero;
             holoRoot.transform.position = HoloCenterWorld;
         }
     }
@@ -89,16 +94,29 @@ public class JanusHoloTable : MonoBehaviour
     {
         if (holoRoot == null || !holoRoot.activeSelf || nodeMarkers == null) return;
 
+        bool overRightCard = Input.mousePosition.x > Screen.width * 0.70f;
+        if (!overRightCard && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
+            targetZoom = Mathf.Clamp(targetZoom + Input.mouseScrollDelta.y * 0.18f, 0.85f, 2.40f);
+
+        currentZoom = Mathf.Lerp(currentZoom, targetZoom, Time.unscaledDeltaTime * 10f);
+        holoRoot.transform.localScale = Vector3.one * currentZoom;
+
         if (turntable != null)
         {
-            bool overRightCard = Input.mousePosition.x > Screen.width * 0.70f;
             if (Input.GetMouseButton(0) && !overRightCard)
             {
                 float dragX = Input.GetAxis("Mouse X");
                 turntable.Rotate(Vector3.up, -dragX * 160f * Time.unscaledDeltaTime, Space.World);
             }
-            else turntable.Rotate(Vector3.up, 4.0f * Time.unscaledDeltaTime, Space.World);
+            else if (Input.GetMouseButton(1) && !overRightCard)
+            {
+                panOffset.x = Mathf.Clamp(panOffset.x + Input.GetAxis("Mouse X") * 0.85f * Time.unscaledDeltaTime, -0.65f, 0.65f);
+                panOffset.z = Mathf.Clamp(panOffset.z + Input.GetAxis("Mouse Y") * 0.85f * Time.unscaledDeltaTime, -0.35f, 0.35f);
+            }
+            else turntable.Rotate(Vector3.up, 3.5f * Time.unscaledDeltaTime, Space.World);
         }
+
+        holoRoot.transform.position = HoloCenterWorld + panOffset;
 
         for (int i = 0; Nodes.Length > i; i++)
         {

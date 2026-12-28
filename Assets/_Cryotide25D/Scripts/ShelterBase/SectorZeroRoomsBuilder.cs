@@ -19,12 +19,10 @@ public static class SectorZeroRoomsBuilder
 
     private static void BuildBunkerShell(Transform root, TwomMaterialLibrary m)
     {
-        // Сплошная бетонная задняя стена и правый торец разреза для всех 3 подземных ярусов (Y = -12..0)
         TwomArchitectureKit.MakeBox(root, "SZ_Wall_Back", new Vector3(-2.0f, -6.0f, 1.78f), new Vector3(36.0f, 12.2f, 0.08f), m.ConcreteWall);
         TwomArchitectureKit.MakeBox(root, "SZ_OuterWall_R", new Vector3(16.15f, -6.0f, -0.25f), new Vector3(0.50f, 12.4f, 1.85f), m.CutawayBlack);
         TwomArchitectureKit.MakeBox(root, "SZ_Cutaway_Bottom", new Vector3(-2.0f, -12.35f, -0.58f), new Vector3(36.6f, 0.42f, 1.25f), m.CutawayBlack);
 
-        // Герметичный потолок и левая стена над левым генераторным отсеком яруса -1 (X = -20..-15.7, Y = -4..0)
         TwomArchitectureKit.MakeBox(root, "SZ_Gen_RoofCap", new Vector3(-17.85f, -0.18f, 0.55f), new Vector3(4.55f, 0.42f, 2.75f), m.CutawayBlack);
         TwomArchitectureKit.MakeBox(root, "SZ_Gen_WallL", new Vector3(-20.0f, -2.0f, 0.55f), new Vector3(0.55f, 4.10f, 2.75f), m.CutawayBlack);
 
@@ -52,7 +50,6 @@ public static class SectorZeroRoomsBuilder
     {
         float cx = -17.8f;
         TwomArchitectureKit.MakeBox(root, "Solaris_ShaftWallL", new Vector3(-20.0f, -8.2f, 0f), new Vector3(0.45f, 8.6f, 4.4f), m.ConcreteWall);
-        // Правая стенка шахты только на ярусах -2 и -3, чтобы на ярусе -1 был свободный проход от лестницы в генераторную
         TwomArchitectureKit.MakeBox(root, "Solaris_ShaftWallR", new Vector3(-15.7f, -8.2f, 0.9f), new Vector3(0.32f, 8.6f, 2.5f), m.DarkSteel);
         TwomArchitectureKit.MakeBox(root, "Solaris_BasePedestal", new Vector3(cx, -11.75f, 0.4f), new Vector3(3.4f, 0.5f, 2.8f), m.CastIron);
         TwomArchitectureKit.MakeBox(root, "Solaris_CoreVessel", new Vector3(cx, -8.2f, 0.5f), new Vector3(1.85f, 6.2f, 1.85f), m.DarkSteel);
@@ -75,24 +72,25 @@ public static class SectorZeroRoomsBuilder
     {
         float cx = -11.35f;
         float y = -4.0f;
+        float z = 0.75f;
         var hub = new GameObject("SolarisSubstationHub");
         hub.transform.SetParent(root, false);
-        hub.transform.localPosition = new Vector3(cx, y, 0.75f);
+        hub.transform.position = new Vector3(cx, y, z);
 
-        TwomArchitectureKit.MakeBox(hub.transform, "Sub_BasePlinth", new Vector3(0f, 0.14f, 0f), new Vector3(2.2f, 0.28f, 1.05f), m.CastIron);
-        TwomArchitectureKit.MakeBox(hub.transform, "Sub_CabinetMain", new Vector3(-0.3f, 1.38f, 0.08f), new Vector3(1.4f, 2.25f, 0.82f), m.DarkSteel);
-        TwomArchitectureKit.MakeBox(hub.transform, "Sub_Transformer", new Vector3(0.68f, 1.05f, 0.05f), new Vector3(0.62f, 1.55f, 0.72f), m.CastIron);
+        TwomArchitectureKit.MakeBox(hub.transform, "Sub_BasePlinth", new Vector3(cx, y + 0.14f, z), new Vector3(2.2f, 0.28f, 1.05f), m.CastIron);
+        TwomArchitectureKit.MakeBox(hub.transform, "Sub_CabinetMain", new Vector3(cx - 0.3f, y + 1.38f, z + 0.08f), new Vector3(1.4f, 2.25f, 0.82f), m.DarkSteel);
+        TwomArchitectureKit.MakeBox(hub.transform, "Sub_Transformer", new Vector3(cx + 0.68f, y + 1.05f, z + 0.05f), new Vector3(0.62f, 1.55f, 0.72f), m.CastIron);
 
         for (int i = 0; i < 3; i++)
         {
-            float cellY = 0.72f + i * 0.64f;
-            TwomArchitectureKit.MakeBox(hub.transform, "Sub_Cell_" + i, new Vector3(-0.3f, cellY, -0.35f), new Vector3(1.08f, 0.36f, 0.12f), m.CastIron);
-            TwomArchitectureKit.MakeBox(hub.transform, "Sub_CellGlow_" + i, new Vector3(-0.3f, cellY, -0.42f), new Vector3(0.88f, 0.1f, 0.04f), i == 1 ? m.AmberGlow : m.CyanGlow);
+            float cellY = y + 0.72f + i * 0.64f;
+            TwomArchitectureKit.MakeBox(hub.transform, "Sub_Cell_" + i, new Vector3(cx - 0.3f, cellY, z - 0.35f), new Vector3(1.08f, 0.36f, 0.12f), m.CastIron);
+            TwomArchitectureKit.MakeBox(hub.transform, "Sub_CellGlow_" + i, new Vector3(cx - 0.3f, cellY, z - 0.42f), new Vector3(0.88f, 0.1f, 0.04f), i == 1 ? m.AmberGlow : m.CyanGlow);
         }
 
-        TwomArchitectureKit.MakeBox(hub.transform, "Sub_BusbarTop", new Vector3(0.1f, 2.68f, 0.12f), new Vector3(1.95f, 0.14f, 0.18f), m.CastIron);
-        TwomArchitectureKit.MakeBox(hub.transform, "Sub_FeedConduit", new Vector3(-0.95f, 2.35f, 0.25f), new Vector3(0.95f, 0.18f, 0.18f), m.DarkSteel);
-        TwomArchitectureKit.AddPointLight(hub.transform, "Light_Substation", new Vector3(0f, 1.9f, -1.05f), new Color(1f, 0.64f, 0.22f), 5.2f, 1.35f, false);
+        TwomArchitectureKit.MakeBox(hub.transform, "Sub_BusbarTop", new Vector3(cx + 0.1f, y + 2.68f, z + 0.12f), new Vector3(1.95f, 0.14f, 0.18f), m.CastIron);
+        TwomArchitectureKit.MakeBox(hub.transform, "Sub_FeedConduit", new Vector3(cx - 0.95f, y + 2.35f, z + 0.25f), new Vector3(0.95f, 0.18f, 0.18f), m.DarkSteel);
+        TwomArchitectureKit.AddPointLight(hub.transform, "Light_Substation", new Vector3(cx, y + 1.9f, z - 1.05f), new Color(1f, 0.64f, 0.22f), 5.2f, 1.35f, false);
 
         Type subType = Type.GetType("SolarisSubstationModule, Assembly-CSharp");
         if (subType != null && hub.GetComponent(subType) == null)

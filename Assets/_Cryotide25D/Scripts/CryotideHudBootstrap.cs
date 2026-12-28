@@ -50,8 +50,6 @@ public static class CryotideHudBootstrap
                 new GameObject("Shelter_WatchHUD").AddComponent<ShelterNightWatchSystem>();
             if (Object.FindFirstObjectByType<ShelterFinaleController>() == null)
                 new GameObject("Shelter_FinaleHUD").AddComponent<ShelterFinaleController>();
-            if (Object.FindFirstObjectByType<ShelterFurnitureAndWings>() == null)
-                new GameObject("Shelter_Furniture").AddComponent<ShelterFurnitureAndWings>();
 
             if (Object.FindFirstObjectByType<PolarTraderStation>() == null)
             {

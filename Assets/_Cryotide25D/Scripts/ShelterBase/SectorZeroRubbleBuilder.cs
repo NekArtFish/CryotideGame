@@ -42,7 +42,8 @@ public static class SectorZeroRubbleBuilder
         go.transform.position = pos;
         go.transform.localScale = scale;
         go.transform.rotation = Quaternion.Euler(rot);
-        Object.Destroy(go.GetComponent<Collider>());
+        var col = go.GetComponent<Collider>();
+        if (col != null) { if (Application.isPlaying) Object.Destroy(col); else Object.DestroyImmediate(col); }
         go.GetComponent<Renderer>().sharedMaterial = mat;
     }
 }

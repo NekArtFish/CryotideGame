@@ -19,7 +19,7 @@ public static class StationUpperRoomsBuilder
         BuildWindows(station.transform, mats);
 
         BuildBoilerAndHatchRoom(station.transform, mats);
-        BuildBunkRoom(station.transform, mats);
+        TwomShowcaseBunkRoom.Build(station.transform, mats);
         BuildCargoAndTraderRooms(station.transform, mats);
         BuildRadioAndMedRooms(station.transform, mats);
         BuildUpperLandingAndAirlock(station.transform, mats);
@@ -33,7 +33,6 @@ public static class StationUpperRoomsBuilder
         TwomArchitectureKit.MakeBox(parent, "Wall_Back_Ground", new Vector3(0.0f, 2.0f, 1.78f), new Vector3(32.0f, 3.92f, 0.08f), mats.ConcreteWall);
         TwomArchitectureKit.MakeBox(parent, "Wall_Back_Upper", new Vector3(0.0f, 6.0f, 1.78f), new Vector3(32.0f, 3.92f, 0.08f), mats.ConcreteWall);
 
-        // Потолок верхнего этажа Y = 8 (сами перекрытия Y = 0 и Y = 4 строит TwomFloorAndStairBuilder с проёмами)
         TwomArchitectureKit.MakeBox(parent, "Ceiling_Upper", new Vector3(0.0f, 7.86f, 0.55f), new Vector3(32.0f, 0.16f, 2.5f), mats.DarkSteel);
 
         TwomArchitectureKit.MakeBox(parent, "Cutaway_RoofBeam", new Vector3(0.0f, 8.08f, -0.58f), new Vector3(32.8f, 0.34f, 1.25f), mats.CutawayBlack);
@@ -123,30 +122,6 @@ public static class StationUpperRoomsBuilder
         TwomArchitectureKit.MakeBox(parent, "WallCot_Matt", new Vector3(cx, 0.48f, 1.24f), new Vector3(1.74f, 0.14f, 0.68f), mats.Blanket);
         TwomArchitectureKit.MakeBox(parent, "WallCot_Pillow", new Vector3(cx - 0.62f, 0.59f, 1.24f), new Vector3(0.36f, 0.11f, 0.50f), mats.Pillow);
     }
-
-    private static void BuildBunkRoom(Transform parent, TwomMaterialLibrary mats)
-    {
-        float bx1 = -5.6f;
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_PostL", new Vector3(bx1 - 0.92f, 1.12f, 1.25f), new Vector3(0.07f, 2.20f, 0.76f), mats.DarkSteel);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_PostR", new Vector3(bx1 + 0.92f, 1.12f, 1.25f), new Vector3(0.07f, 2.20f, 0.76f), mats.DarkSteel);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_LowMatt", new Vector3(bx1, 0.56f, 1.25f), new Vector3(1.80f, 0.16f, 0.72f), mats.Blanket);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_LowPillow", new Vector3(bx1 - 0.64f, 0.68f, 1.25f), new Vector3(0.38f, 0.11f, 0.52f), mats.Pillow);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_TopFrame", new Vector3(bx1, 1.56f, 1.25f), new Vector3(1.84f, 0.09f, 0.76f), mats.DarkSteel);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_TopMatt", new Vector3(bx1, 1.66f, 1.25f), new Vector3(1.78f, 0.15f, 0.70f), mats.Blanket);
-        TwomArchitectureKit.MakeBox(parent, "Bunk2_TopPillow", new Vector3(bx1 - 0.64f, 1.78f, 1.25f), new Vector3(0.38f, 0.11f, 0.50f), mats.Pillow);
-
-        float bx2 = -2.4f;
-        TwomArchitectureKit.MakeBox(parent, "Bunk1_Head", new Vector3(bx2 + 0.95f, 0.62f, 1.12f), new Vector3(0.08f, 1.20f, 0.92f), mats.DarkSteel);
-        TwomArchitectureKit.MakeBox(parent, "Bunk1_Foot", new Vector3(bx2 - 0.95f, 0.50f, 1.12f), new Vector3(0.08f, 0.96f, 0.92f), mats.DarkSteel);
-        TwomArchitectureKit.MakeBox(parent, "Bunk1_Matt", new Vector3(bx2, 0.56f, 1.12f), new Vector3(1.86f, 0.20f, 0.86f), mats.Blanket);
-        TwomArchitectureKit.MakeBox(parent, "Bunk1_Pillow", new Vector3(bx2 + 0.65f, 0.70f, 1.12f), new Vector3(0.40f, 0.13f, 0.60f), mats.Pillow);
-
-        TwomArchitectureKit.MakeBox(parent, "Bunk_LampHood", new Vector3(-3.9f, 2.58f, 1.62f), new Vector3(0.46f, 0.08f, 0.22f), mats.CutawayBlack);
-        TwomArchitectureKit.MakeBox(parent, "Bunk_LampBulb", new Vector3(-3.9f, 2.51f, 1.62f), new Vector3(0.30f, 0.07f, 0.14f), mats.AmberGlow);
-        TwomArchitectureKit.MakeBox(parent, "Bunk_Crate1", new Vector3(-7.2f, 0.34f, 1.32f), new Vector3(0.68f, 0.62f, 0.58f), mats.WarmWood);
-        TwomArchitectureKit.MakeBox(parent, "Bunk_Crate2", new Vector3(-7.2f, 0.96f, 1.34f), new Vector3(0.58f, 0.54f, 0.50f), mats.WarmWood);
-    }
-
     private static void BuildCargoAndTraderRooms(Transform parent, TwomMaterialLibrary mats)
     {
         TwomArchitectureKit.MakeBox(parent, "Right_Pallet", new Vector3(2.2f, 0.07f, 0.90f), new Vector3(1.65f, 0.10f, 1.05f), mats.WarmWood);
@@ -160,6 +135,7 @@ public static class StationUpperRoomsBuilder
         TwomArchitectureKit.MakeBox(parent, "Trader_LampHood", new Vector3(12.2f, 2.72f, 1.48f), new Vector3(0.52f, 0.08f, 0.24f), mats.CutawayBlack);
         TwomArchitectureKit.MakeBox(parent, "Trader_LampBulb", new Vector3(12.2f, 2.65f, 1.48f), new Vector3(0.34f, 0.06f, 0.15f), mats.AmberGlow);
     }
+
     private static void BuildRadioAndMedRooms(Transform parent, TwomMaterialLibrary mats)
     {
         TwomArchitectureKit.MakeBox(parent, "Upper_ServerRack", new Vector3(-14.6f, 5.18f, 1.32f), new Vector3(0.86f, 2.25f, 0.66f), mats.CutawayBlack);
@@ -178,7 +154,6 @@ public static class StationUpperRoomsBuilder
         TwomArchitectureKit.MakeBox(parent, "Upper_WallMapBoard", new Vector3(-9.2f, 5.95f, 1.685f), new Vector3(1.22f, 0.82f, 0.02f), mats.Blanket);
         TwomArchitectureKit.MakeBox(parent, "Upper_RadioLampHood", new Vector3(-11.4f, 6.72f, 1.48f), new Vector3(0.44f, 0.08f, 0.22f), mats.CutawayBlack);
         TwomArchitectureKit.MakeBox(parent, "Upper_RadioLampBulb", new Vector3(-11.4f, 6.65f, 1.48f), new Vector3(0.28f, 0.06f, 0.14f), mats.AmberGlow);
-
         TwomArchitectureKit.MakeBox(parent, "Upper_MedCotFrame", new Vector3(-6.4f, 4.44f, 1.24f), new Vector3(1.75f, 0.10f, 0.72f), mats.DarkSteel);
         TwomArchitectureKit.MakeBox(parent, "Upper_MedCotMatt", new Vector3(-6.4f, 4.54f, 1.24f), new Vector3(1.68f, 0.14f, 0.66f), mats.Blanket);
         TwomArchitectureKit.MakeBox(parent, "Upper_MedCabinet", new Vector3(-6.6f, 5.85f, 1.68f), new Vector3(0.68f, 0.82f, 0.16f), mats.DarkSteel);
@@ -217,7 +192,8 @@ public static class StationUpperRoomsBuilder
         Color warmLamp = new Color(1.0f, 0.62f, 0.18f);
         Color coldSky = new Color(0.32f, 0.70f, 0.98f);
 
-        TwomArchitectureKit.AddSpotLight(parent, "TWoM_BunkSpot", new Vector3(-3.9f, 2.48f, 1.25f), Quaternion.Euler(78f, 0f, 0f), warmLamp, 8.5f, 95f, 7.5f, true);
+        TwomArchitectureKit.AddPointLight(parent, "TWoM_BunkSconceLight", new Vector3(-2.65f, 2.25f, 1.15f), new Color(1.0f, 0.58f, 0.14f), 8.2f, 3.6f, true);
+        TwomArchitectureKit.AddSpotLight(parent, "TWoM_BunkSpot", new Vector3(-3.8f, 2.75f, 1.05f), Quaternion.Euler(74f, 0f, 0f), warmLamp, 9.0f, 105f, 6.5f, false);
         TwomArchitectureKit.AddSpotLight(parent, "TWoM_RadioSpot", new Vector3(-11.4f, 6.62f, 1.28f), Quaternion.Euler(78f, 0f, 0f), warmLamp, 7.5f, 90f, 6.2f, false);
         TwomArchitectureKit.AddSpotLight(parent, "TWoM_TraderSpot", new Vector3(12.2f, 2.62f, 1.25f), Quaternion.Euler(78f, 0f, 0f), warmLamp, 8.5f, 95f, 6.8f, false);
         TwomArchitectureKit.AddPointLight(parent, "TWoM_AirlockLight", new Vector3(13.8f, 6.2f, 0.55f), new Color(0.24f, 0.78f, 1.0f), 8.0f, 2.4f, false);

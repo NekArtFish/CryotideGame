@@ -1,11 +1,12 @@
 using UnityEngine;
 
 /// <summary>
-/// Единая библиотека PBR-материалов Cryotide в стиле This War of Mine × Deus Ex / SOMA.
+/// Реестр PBR-материалов 3D-разреза станции с процедурными текстурами, картами рельефа (Normal Map)
+/// и поддержкой 2.5D-панелей с вырезкой по альфе (Alpha Clipping).
 /// </summary>
-public sealed class TwomMaterialLibrary
+public class TwomMaterialLibrary
 {
-    public readonly Shader Lit;
+    public readonly Shader LitShader;
     public readonly Material ConcreteWall;
     public readonly Material ConcreteFloor;
     public readonly Material CutawayBlack;
@@ -24,163 +25,102 @@ public sealed class TwomMaterialLibrary
     public readonly Material RadarGlow;
     public readonly Material MedGlow;
 
-    public TwomMaterialLibrary(Shader litShader)
+    public TwomMaterialLibrary(Shader lit)
     {
-        Lit = litShader;
-        ConcreteWall = CreatePbrConcreteMat(Lit);
-        ConcreteFloor = CreatePbrFloorMat(Lit);
-        CutawayBlack = CreateBrushedMetalMat(Lit, new Color(0.035f, 0.045f, 0.06f), 0.75f, 0.32f);
-        DarkSteel = CreateBrushedMetalMat(Lit, new Color(0.14f, 0.17f, 0.21f), 0.82f, 0.42f);
-        CastIron = CreateBrushedMetalMat(Lit, new Color(0.07f, 0.08f, 0.095f), 0.78f, 0.28f);
+        LitShader = lit;
+        Texture2D concreteTex = BuildNoiseTex(new Color(0.26f, 0.28f, 0.30f), new Color(0.14f, 0.16f, 0.18f), 11, true);
+        Texture2D concreteBump = BuildNormalTex(11, 2.4f);
+        Texture2D metalBump = BuildNormalTex(27, 1.1f);
+        Texture2D fabricBump = BuildNormalTex(43, 1.8f);
+        Texture2D woodTex = BuildNoiseTex(new Color(0.36f, 0.24f, 0.14f), new Color(0.22f, 0.14f, 0.08f), 59, false);
 
-        WarmWood = new Material(Lit) { color = new Color(0.24f, 0.14f, 0.075f) };
-        WarmWood.SetFloat("_Smoothness", 0.28f);
-        Blanket = new Material(Lit) { color = new Color(0.14f, 0.19f, 0.23f) };
-        Pillow = new Material(Lit) { color = new Color(0.58f, 0.62f, 0.66f) };
+        ConcreteWall = MakePbr(new Color(0.78f, 0.80f, 0.82f), 0.05f, 0.24f, concreteTex, concreteBump, 0.85f);
+        ConcreteFloor = MakePbr(new Color(0.62f, 0.65f, 0.68f), 0.12f, 0.36f, concreteTex, concreteBump, 0.65f);
+        CutawayBlack = MakePbr(new Color(0.035f, 0.04f, 0.05f), 0.25f, 0.45f, null, null, 0f);
+        DarkSteel = MakePbr(new Color(0.18f, 0.21f, 0.25f), 0.78f, 0.48f, null, metalBump, 0.45f);
+        CastIron = MakePbr(new Color(0.12f, 0.13f, 0.15f), 0.85f, 0.35f, null, metalBump, 0.70f);
+        WarmWood = MakePbr(new Color(0.85f, 0.78f, 0.70f), 0.04f, 0.32f, woodTex, metalBump, 0.55f);
+        Blanket = MakePbr(new Color(0.34f, 0.32f, 0.28f), 0.0f, 0.16f, null, fabricBump, 0.95f);
+        Pillow = MakePbr(new Color(0.56f, 0.54f, 0.49f), 0.0f, 0.14f, null, fabricBump, 0.85f);
+        SnowDrift = MakePbr(new Color(0.80f, 0.88f, 0.95f), 0.02f, 0.42f, null, fabricBump, 0.40f);
+        FrostedGlass = MakePbr(new Color(0.36f, 0.56f, 0.72f), 0.15f, 0.82f, null, null, 0f);
 
-        SnowDrift = CreateSnowDriftMat(Lit);
-        FrostedGlass = CreateFrostedWindowMat(Lit);
-        SoftParticle = CreateSoftParticleMat();
+        Shader partShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit") ?? lit;
+        SoftParticle = new Material(partShader) { color = new Color(1f, 0.72f, 0.35f, 0.85f) };
 
-        AmberGlow = JanusVisualPolisher.CreateGlowMat(new Color(1.0f, 0.56f, 0.10f), 2.4f);
-        FireCoreGlow = JanusVisualPolisher.CreateGlowMat(new Color(1.0f, 0.36f, 0.04f), 3.4f);
-        CyanGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.14f, 0.80f, 1.0f), 1.8f);
-        RadarGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.18f, 0.92f, 0.52f), 1.6f);
-        MedGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.95f, 0.24f, 0.18f), 1.5f);
+        AmberGlow = JanusVisualPolisher.CreateGlowMat(new Color(1.0f, 0.58f, 0.12f), 2.1f);
+        FireCoreGlow = JanusVisualPolisher.CreateGlowMat(new Color(1.0f, 0.36f, 0.04f), 2.8f);
+        CyanGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.16f, 0.82f, 1.0f), 2.2f);
+        RadarGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.18f, 0.92f, 0.68f), 2.0f);
+        MedGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.95f, 0.22f, 0.22f), 2.0f);
+    }
+    public Material CreateCutoutArtMaterial(Texture2D tex, Color tint)
+    {
+        Material m = new Material(LitShader) { color = tint, mainTexture = tex };
+        m.SetFloat("_AlphaClip", 1f);
+        m.SetFloat("_Cutoff", 0.35f);
+        m.SetFloat("_Smoothness", 0.22f);
+        m.EnableKeyword("_ALPHATEST_ON");
+        return m;
     }
 
-    private static Material CreateSoftParticleMat()
+    private Material MakePbr(Color col, float metallic, float smoothness, Texture2D mainTex, Texture2D bump, float bumpScale)
     {
-        int res = 32;
-        Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
-        float c = (res - 1) * 0.5f;
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c)) / c;
-                float a = Mathf.Clamp01(1f - d * d);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
-            }
-        tex.Apply();
-
-        Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-        Material mat = new Material(sh) { mainTexture = tex, color = Color.white };
-        mat.SetFloat("_Surface", 1f);
-        return mat;
+        Material m = new Material(LitShader) { color = col };
+        if (mainTex != null) m.mainTexture = mainTex;
+        m.SetFloat("_Metallic", metallic);
+        m.SetFloat("_Smoothness", smoothness);
+        if (bump != null)
+        {
+            m.SetTexture("_BumpMap", bump);
+            m.SetFloat("_BumpScale", bumpScale);
+            m.EnableKeyword("_NORMALMAP");
+        }
+        return m;
     }
 
-    private static Material CreatePbrConcreteMat(Shader lit)
+    private static Texture2D BuildNoiseTex(Color cA, Color cB, int seed, bool cornerAo)
     {
-        int res = 256;
-        Texture2D albedo = new Texture2D(res, res, TextureFormat.RGBA32, true);
-        Texture2D bump = new Texture2D(res, res, TextureFormat.RGBA32, true, true);
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
+        int sz = 128;
+        Texture2D t = new Texture2D(sz, sz, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+        Color[] px = new Color[sz * sz];
+        for (int y = 0; y < sz; y++)
+            for (int x = 0; x < sz; x++)
             {
-                float u = x / (float)res, v = y / (float)res;
-                float n1 = Mathf.PerlinNoise(u * 12f, v * 12f);
-                float n2 = Mathf.PerlinNoise(u * 38f + 4.2f, v * 38f + 1.9f);
-                float drip = Mathf.PerlinNoise(u * 24f, v * 2.2f);
-                float seam = (4 > (x % 64) || 3 > (y % 64)) ? 0.68f : 1.0f;
-                float shade = (0.16f + n1 * 0.10f + n2 * 0.05f - drip * 0.05f) * seam;
-                albedo.SetPixel(x, y, new Color(shade * 0.86f, shade * 0.95f, shade * 1.08f, 1f));
-
-                float h = Mathf.Clamp01((n1 * 0.55f + n2 * 0.45f) * seam);
-                bump.SetPixel(x, y, new Color(h, h, 1f, h));
+                float n = Mathf.PerlinNoise(x * 0.09f + seed, y * 0.09f + seed) * 0.65f
+                        + Mathf.PerlinNoise(x * 0.28f - seed, y * 0.28f - seed) * 0.35f;
+                Color c = Color.Lerp(cB, cA, n);
+                if (cornerAo)
+                {
+                    float edge = Mathf.Min(Mathf.Min(x, sz - 1 - x), Mathf.Min(y, sz - 1 - y)) / 18f;
+                    c *= Mathf.Lerp(0.48f, 1.0f, Mathf.Clamp01(edge));
+                }
+                px[y * sz + x] = c;
             }
-        albedo.Apply();
-        bump.Apply();
-
-        Material mat = new Material(lit) { mainTexture = albedo, color = Color.white };
-        mat.SetTexture("_BumpMap", bump);
-        mat.SetFloat("_BumpScale", 0.75f);
-        mat.SetFloat("_Smoothness", 0.20f);
-        mat.EnableKeyword("_NORMALMAP");
-        mat.mainTextureScale = new Vector2(8f, 1.5f);
-        return mat;
-    }
-    private static Material CreatePbrFloorMat(Shader lit)
-    {
-        int res = 128;
-        Texture2D albedo = new Texture2D(res, res, TextureFormat.RGBA32, true);
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
-            {
-                float n = Mathf.PerlinNoise(x * 0.14f, y * 0.14f);
-                float grid = (3 > (x % 32) || 3 > (y % 32)) ? 0.72f : 1.0f;
-                float v = (0.12f + n * 0.07f) * grid;
-                albedo.SetPixel(x, y, new Color(v * 0.90f, v * 0.96f, v * 1.05f, 1f));
-            }
-        albedo.Apply();
-        Material mat = new Material(lit) { mainTexture = albedo, color = Color.white };
-        mat.SetFloat("_Metallic", 0.25f);
-        mat.SetFloat("_Smoothness", 0.34f);
-        mat.mainTextureScale = new Vector2(16f, 2f);
-        return mat;
+        t.SetPixels(px); t.Apply();
+        return t;
     }
 
-    private static Material CreateBrushedMetalMat(Shader lit, Color baseCol, float metallic, float smooth)
+    private static Texture2D BuildNormalTex(int seed, float strength)
     {
-        int res = 128;
-        Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, true);
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
+        int sz = 128;
+        Texture2D t = new Texture2D(sz, sz, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat };
+        float[,] h = new float[sz, sz];
+        for (int y = 0; y < sz; y++)
+            for (int x = 0; x < sz; x++)
+                h[x, y] = Mathf.PerlinNoise(x * 0.14f + seed, y * 0.14f + seed) * 0.7f
+                        + Mathf.PerlinNoise(x * 0.42f - seed, y * 0.42f - seed) * 0.3f;
+
+        Color[] px = new Color[sz * sz];
+        for (int y = 0; y < sz; y++)
+            for (int x = 0; x < sz; x++)
             {
-                float u = x / (float)res, v = y / (float)res;
-                float scratch = Mathf.PerlinNoise(u * 48f, v * 6f);
-                float grain = Mathf.PerlinNoise(u * 24f, v * 24f);
-                float k = 0.82f + scratch * 0.22f + grain * 0.14f;
-                tex.SetPixel(x, y, new Color(baseCol.r * k, baseCol.g * k, baseCol.b * k, 1f));
+                float dx = (h[(x + 1) % sz, y] - h[(x + sz - 1) % sz, y]) * strength;
+                float dy = (h[x, (y + 1) % sz] - h[x, (y + sz - 1) % sz]) * strength;
+                Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                px[y * sz + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
             }
-        tex.Apply();
-
-        Material mat = new Material(lit) { mainTexture = tex, color = Color.white };
-        mat.SetFloat("_Metallic", metallic);
-        mat.SetFloat("_Smoothness", smooth);
-        return mat;
-    }
-
-    private static Material CreateFrostedWindowMat(Shader lit)
-    {
-        int res = 128;
-        Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, true);
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
-            {
-                float nx = Mathf.Abs(x / (res - 1f) * 2f - 1f);
-                float ny = Mathf.Abs(y / (res - 1f) * 2f - 1f);
-                float edge = Mathf.Max(nx, ny);
-                float frostNoise = Mathf.PerlinNoise(x * 0.16f, y * 0.16f);
-                float blizzard = Mathf.PerlinNoise(x * 0.08f + y * 0.05f, y * 0.22f);
-                float frostMask = Mathf.SmoothStep(0.45f, 0.96f, edge + frostNoise * 0.25f);
-
-                Color deepIce = new Color(0.14f, 0.28f, 0.42f, 1f);
-                Color snowFrost = new Color(0.74f, 0.86f, 0.95f, 1f);
-                tex.SetPixel(x, y, Color.Lerp(deepIce, snowFrost, Mathf.Clamp01(frostMask * 0.85f + blizzard * 0.25f)));
-            }
-        tex.Apply();
-
-        Material mat = new Material(lit) { mainTexture = tex, color = Color.white };
-        mat.SetFloat("_Smoothness", 0.65f);
-        mat.EnableKeyword("_EMISSION");
-        mat.SetColor("_EmissionColor", new Color(0.20f, 0.44f, 0.64f) * 0.70f);
-        return mat;
-    }
-
-    private static Material CreateSnowDriftMat(Shader lit)
-    {
-        int res = 128;
-        Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, true);
-        for (int y = 0; res > y; y++)
-            for (int x = 0; res > x; x++)
-            {
-                float n = Mathf.PerlinNoise(x * 0.12f, y * 0.18f);
-                float v = 0.78f + n * 0.20f;
-                tex.SetPixel(x, y, new Color(v * 0.92f, v * 0.97f, v * 1.04f, 1f));
-            }
-        tex.Apply();
-        Material mat = new Material(lit) { mainTexture = tex, color = Color.white };
-        mat.SetFloat("_Smoothness", 0.22f);
-        return mat;
+        t.SetPixels(px); t.Apply();
+        return t;
     }
 }

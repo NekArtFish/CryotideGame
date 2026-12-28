@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Топографический 3D-макет стола «Янус»: белоснежные хребты на фоне чёрных расщелин и детализированный подводный док.
+/// Топографический 3D-макет стола «Янус»: голографический URP-шейдер, белоснежные хребты и подсветка разлома снизу.
 /// </summary>
 public static class JanusHoloMeshBuilder
 {
@@ -21,29 +21,35 @@ public static class JanusHoloMeshBuilder
         terrainObj.transform.SetParent(turntable);
         terrainObj.transform.localPosition = Vector3.zero;
         terrainObj.AddComponent<MeshFilter>().mesh = BuildSharpRidgeMesh(grid, 96, 52);
-        terrainObj.AddComponent<MeshRenderer>().material = new Material(Shader.Find("Sprites/Default"));
+
+        Shader holoShader = Shader.Find("Cryotide/HoloTerrainURP") ?? Shader.Find("Sprites/Default");
+        Material terrainMat = new Material(holoShader);
+        terrainObj.AddComponent<MeshRenderer>().sharedMaterial = terrainMat;
 
         GameObject contourObj = new GameObject("Janus_Topo_Contours");
         contourObj.transform.SetParent(turntable);
         contourObj.transform.localPosition = new Vector3(0f, 0.002f, 0f);
         contourObj.AddComponent<MeshFilter>().mesh = BuildContourLinesMesh(grid, 96, 52,
             new[] { -0.20f, -0.13f, -0.06f, 0.01f, 0.07f, 0.13f, 0.19f, 0.25f });
-        contourObj.AddComponent<MeshRenderer>().material = JanusVisualPolisher.CreateGlowMat(new Color(0.14f, 0.78f, 0.96f), 1.15f);
+        contourObj.AddComponent<MeshRenderer>().sharedMaterial = JanusVisualPolisher.CreateGlowMat(new Color(0.14f, 0.85f, 1.0f), 1.45f);
 
         Shader unlit = Shader.Find("Sprites/Default");
-        Material abyssGlass = new Material(unlit) { color = new Color(0.01f, 0.15f, 0.28f, 0.52f) };
+        Material abyssGlass = new Material(unlit) { color = new Color(0.01f, 0.18f, 0.34f, 0.48f) };
         MakeBox(turntable, new Vector3(0f, -0.14f, -0.41f), new Vector3(1.76f, 0.30f, 0.005f), abyssGlass);
         MakeBox(turntable, new Vector3(-0.88f, -0.14f, 0f), new Vector3(0.005f, 0.30f, 0.82f), abyssGlass);
         MakeBox(turntable, new Vector3(0.88f, -0.14f, 0f), new Vector3(0.005f, 0.30f, 0.82f), abyssGlass);
 
+        MakeBox(turntable, new Vector3(0f, -0.28f, 0f), new Vector3(1.75f, 0.004f, 0.81f),
+            JanusVisualPolisher.CreateGlowMat(new Color(0.06f, 0.55f, 0.88f), 1.35f));
+
         MakeBox(turntable, new Vector3(0f, 0.005f, 0f), new Vector3(1.75f, 0.003f, 0.81f), new Material(unlit) { color = new Color(0.03f, 0.34f, 0.54f, 0.32f) });
-        Material gridMat = new Material(unlit) { color = new Color(0.16f, 0.78f, 0.98f, 0.22f) };
+        Material gridMat = new Material(unlit) { color = new Color(0.16f, 0.78f, 0.98f, 0.24f) };
         for (int gx = -5; 5 >= gx; gx++)
             MakeLine(turntable, new Vector3(gx * 0.16f, 0.008f, -0.40f), new Vector3(gx * 0.16f, 0.008f, 0.40f), 0.0016f, gridMat);
         for (int gz = -2; 2 >= gz; gz++)
             MakeLine(turntable, new Vector3(-0.86f, 0.008f, gz * 0.18f), new Vector3(0.86f, 0.008f, gz * 0.18f), 0.0016f, gridMat);
 
-        Material routeMat = JanusVisualPolisher.CreateGlowMat(new Color(1f, 0.58f, 0.10f), 2.3f);
+        Material routeMat = JanusVisualPolisher.CreateGlowMat(new Color(1f, 0.58f, 0.10f), 2.4f);
         for (int i = 0; nodes.Length - 1 > i; i++)
             BuildDashedSurfaceRoute(turntable, nodes[i].LocalPos, nodes[i + 1].LocalPos, routeMat);
 
@@ -58,16 +64,21 @@ public static class JanusHoloMeshBuilder
             pin.transform.SetParent(turntable);
             pin.transform.localPosition = nodePos + Vector3.up * 0.095f;
             Object.Destroy(pin.GetComponent<Collider>());
-            pin.GetComponent<Renderer>().material = JanusVisualPolisher.CreateGlowMat(
-                i == 0 ? new Color(1f, 0.60f, 0.10f) : new Color(0.35f, 0.95f, 1f), 2.2f);
+            pin.GetComponent<Renderer>().sharedMaterial = JanusVisualPolisher.CreateGlowMat(
+                i == 0 ? new Color(1f, 0.60f, 0.10f) : new Color(0.35f, 0.95f, 1f), 2.3f);
             markers[i] = pin.transform;
         }
-
         GameObject depthRig = new GameObject("Janus_DepthScale_Anchor");
         depthRig.transform.SetParent(turntable);
         depthRig.transform.localPosition = new Vector3(-0.74f, 0.005f, -0.415f);
         for (int d = 0; 6 > d; d++)
             MakeLine(depthRig.transform, new Vector3(0f, -d * 0.048f, 0f), new Vector3(0.055f, -d * 0.048f, 0f), 0.0022f, gridMat);
+
+        GameObject holoLightObj = new GameObject("Janus_Holo_CoreLight");
+        holoLightObj.transform.SetParent(holoRoot.transform);
+        holoLightObj.transform.localPosition = new Vector3(0f, 0.25f, -0.15f);
+        Light hl = holoLightObj.AddComponent<Light>();
+        hl.type = LightType.Point; hl.color = new Color(0.15f, 0.86f, 1f); hl.range = 3.2f; hl.intensity = 1.8f; hl.shadows = LightShadows.None;
 
         SpawnHoloDustParticles(holoRoot.transform);
         return holoRoot;
@@ -129,7 +140,6 @@ public static class JanusHoloMeshBuilder
             indices.Add(pts.Count); pts.Add(second);
         }
     }
-
     private static Vector3? EdgeCross(Vector3 v1, Vector3 v2, float h)
     {
         if ((v1.y >= h && v2.y >= h) || (h > v1.y && h > v2.y)) return null;
@@ -194,7 +204,6 @@ public static class JanusHoloMeshBuilder
         float light = Mathf.Clamp(Vector3.Dot(n, new Vector3(-0.55f, 0.78f, -0.35f).normalized) * 0.65f + 0.52f, 0.12f, 1.25f);
         float avgH = (a.y + b.y + c.y) / 3f;
 
-        // Резкий контраст: почти чёрные скальные расщелины + яркий белый снег на всех верхних хребтах
         Color baseCol;
         if (0f > avgH)
             baseCol = Color.Lerp(new Color(0.01f, 0.06f, 0.14f), new Color(0.03f, 0.18f, 0.30f), Mathf.InverseLerp(-0.27f, 0f, avgH));
@@ -212,7 +221,6 @@ public static class JanusHoloMeshBuilder
         verts[idx] = b; colors[idx] = finalCol; tris[idx] = idx; idx++;
         verts[idx] = c; colors[idx] = finalCol; tris[idx] = idx; idx++;
     }
-
     private static void BuildNodeMiniature(Transform parent, int index, Vector3 pos)
     {
         Material bunkerMat = JanusVisualPolisher.CreateGlowMat(new Color(0.06f, 0.12f, 0.20f), 0.3f);
@@ -226,7 +234,6 @@ public static class JanusHoloMeshBuilder
         }
         else if (index == 1)
         {
-            // Детализированный подводный комплекс Abyssal Dock с огнями террас и прожектором
             MakeBox(parent, pos + new Vector3(0f, 0.028f, 0f), new Vector3(0.18f, 0.056f, 0.12f), bunkerMat);
             MakeBox(parent, pos + new Vector3(-0.048f, 0.066f, 0.025f), new Vector3(0.055f, 0.042f, 0.055f), bunkerMat);
             MakeBox(parent, pos + new Vector3(0.050f, 0.058f, -0.025f), new Vector3(0.048f, 0.026f, 0.048f), roofSnow);
@@ -252,14 +259,14 @@ public static class JanusHoloMeshBuilder
         main.startLifetime = 3.5f; main.startSpeed = 0.02f; main.startSize = 0.007f;
         main.startColor = new Color(0.35f, 0.95f, 1f, 0.55f); main.maxParticles = 30;
         var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(1.6f, 0.25f, 0.7f);
-        psObj.GetComponent<ParticleSystemRenderer>().material = JanusVisualPolisher.CreateGlowMat(new Color(0.35f, 0.95f, 1f), 1.8f);
+        psObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = JanusVisualPolisher.CreateGlowMat(new Color(0.35f, 0.95f, 1f), 1.8f);
     }
 
     private static void MakeBox(Transform parent, Vector3 pos, Vector3 scale, Material mat)
     {
         GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
         b.transform.SetParent(parent); b.transform.localPosition = pos; b.transform.localScale = scale;
-        Object.Destroy(b.GetComponent<Collider>()); b.GetComponent<Renderer>().material = mat;
+        Object.Destroy(b.GetComponent<Collider>()); b.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     private static void MakeLine(Transform parent, Vector3 p1, Vector3 p2, float thickness, Material mat)
@@ -268,6 +275,6 @@ public static class JanusHoloMeshBuilder
         seg.transform.SetParent(parent); seg.transform.localPosition = (p1 + p2) * 0.5f;
         seg.transform.localRotation = Quaternion.LookRotation(p2 - p1);
         seg.transform.localScale = new Vector3(thickness, thickness, Vector3.Distance(p1, p2));
-        Object.Destroy(seg.GetComponent<Collider>()); seg.GetComponent<Renderer>().material = mat;
+        Object.Destroy(seg.GetComponent<Collider>()); seg.GetComponent<Renderer>().sharedMaterial = mat;
     }
 }

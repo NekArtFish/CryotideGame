@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Навигатор и контроллер 2.5D-базы: передняя линия пробега Z = -0.60, физические трапы и свобода глубины по клику/WASD.
+/// Навигатор и контроллер 2.5D-базы: передняя линия пробега Z = -0.60, физические трапы и отмена маршрута по клавишам.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 public class ShelterPlayerMover : MonoBehaviour
@@ -38,6 +38,8 @@ public class ShelterPlayerMover : MonoBehaviour
         holoPathLine.startWidth = 0.08f; holoPathLine.endWidth = 0.08f;
         holoPathLine.sharedMaterial = JanusVisualPolisher.CreateGlowMat(new Color(0.15f, 0.92f, 1f), 2.2f);
         holoPathLine.positionCount = 0;
+
+        JanusFieldUnitModule.EnsureOnBase();
     }
 
     private float SnapFloorY(float y) => Mathf.Round(y / 4.0f) * 4.0f;
@@ -57,12 +59,22 @@ public class ShelterPlayerMover : MonoBehaviour
         float v = Input.GetAxisRaw("Vertical");
         float speedMult = isCrouching ? 0.55f : 1f;
 
-        if (0.05f > Mathf.Abs(h) && 0.05f > Mathf.Abs(v) && mouseNav != null && mouseNav.HasMoveTarget)
+        bool manualInput = Mathf.Abs(h) > 0.05f || Mathf.Abs(v) > 0.05f ||
+                           Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space);
+
+        if (manualInput && mouseNav != null && mouseNav.HasMoveTarget)
+        {
+            mouseNav.CancelNavigation();
+            currentWaypoints.Clear();
+            lastTargetPos = new Vector3(float.NaN, float.NaN, float.NaN);
+            holoPathLine.positionCount = 0;
+        }
+
+        if (!manualInput && mouseNav != null && mouseNav.HasMoveTarget)
         {
             Vector3 tgt = mouseNav.MoveTarget;
             float curFloorY = SnapFloorY(transform.position.y);
             float tgtFloorY = SnapFloorY(tgt.y);
-
             if (!ShelterComplexExpander.SectorZeroOpened && -2.0f > tgtFloorY)
             {
                 mouseNav.CancelNavigation();
@@ -154,6 +166,7 @@ public class ShelterPlayerMover : MonoBehaviour
             lastTargetPos = new Vector3(float.NaN, float.NaN, float.NaN);
             holoPathLine.positionCount = 0;
         }
+
         Vector3 move = new Vector3(h, 0f, v * 0.85f);
         if (move.sqrMagnitude > 1f) move.Normalize();
         if (move.sqrMagnitude > 0.01f)

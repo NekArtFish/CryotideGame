@@ -13,6 +13,9 @@ public class FrostpunkReconModule : MonoBehaviour
     public static readonly bool[] SectorScanned = { false, false, false };
 
     private static readonly string[] SectorNames = { "Sector B7 (Периметр)", "Relay 04 (Вышка связи)", "Abyssal Dock (Подлёдный док)" };
+    private static readonly Color AmberGold = new Color(0.961f, 0.557f, 0.078f, 1f);
+    private static readonly Color IceCyan = new Color(0.141f, 0.784f, 1.0f, 1f);
+
     private string toastMsg = "";
     private float toastTimer;
 
@@ -28,7 +31,6 @@ public class FrostpunkReconModule : MonoBehaviour
         if (toastTimer > 0f) toastTimer -= Time.deltaTime;
         if (Input.GetKeyDown(KeyCode.M)) ReconWindowOpen = !ReconWindowOpen;
 
-        // Возврат разведчика на следующее утро
         if (ScoutInField && ShelterState.Day >= ReturnOnDay)
         {
             ScoutInField = false;
@@ -41,7 +43,7 @@ public class FrostpunkReconModule : MonoBehaviour
             vitals.Hunger = Mathf.Max(5f, vitals.Hunger - 35f);
 
             string msg = $"🧭 Разведчик вернулся из {SectorNames[TargetSectorIndex]}! Открыта голо-схема + фрагмент дешифратора ({SectorZeroBreachModule.DecryptorFragments}/3)!";
-            ShelterCrisisAndDictaphoneHUD.AddEntry("🧭 ОТЧЁТ РАЗВЕДКИ (FROSTPUNK)", msg, "", new Color(0.25f, 0.92f, 1f));
+            ShelterCrisisAndDictaphoneHUD.AddEntry("🧭 ОТЧЁТ РАЗВЕДКИ (FROSTPUNK)", msg, "", IceCyan);
             ShowToast(msg);
         }
     }
@@ -50,10 +52,21 @@ public class FrostpunkReconModule : MonoBehaviour
     {
         GUI.depth = -34;
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        st.normal.textColor = Color.white;
+        st.normal.textColor = new Color(0.95f, 0.98f, 1f);
 
-        string topBtn = ScoutInField ? $"🧭 РАЗВЕДКА В ПУТИ (До Дня {ReturnOnDay}) [M]" : "🧭 РАЗВЕДКА ЛЕДНИКА (FROSTPUNK) [M]";
-        if (GUI.Button(new Rect(Screen.width - 235f, 76f, 220f, 28f), ReconWindowOpen ? "✖ ЗАКРЫТЬ РАЗВЕДКУ [M]" : topBtn))
+        // Слот 3 правого верхнего HUD (Y = 108, строго под Диктофоном, ширина 236px)
+        Rect btnRect = new Rect(Screen.width - 252f, 108f, 236f, 28f);
+        Color accent = (ReconWindowOpen || ScoutInField) ? AmberGold : IceCyan;
+        GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f);
+        GUI.DrawTexture(new Rect(btnRect.x - 1f, btnRect.y - 1f, btnRect.width + 2f, btnRect.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.96f);
+        GUI.DrawTexture(btnRect, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(btnRect.x, btnRect.y, 3.5f, btnRect.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        string topBtn = ScoutInField ? $"🧭 РАЗВЕДКА В ПУТИ (Д.{ReturnOnDay}) [M]" : "🧭 РАЗВЕДКА ЛЕДНИКА [M]";
+        if (GUI.Button(btnRect, ReconWindowOpen ? "✖ ЗАКРЫТЬ РАЗВЕДКУ [M]" : topBtn, st))
             ReconWindowOpen = !ReconWindowOpen;
 
         if (ReconWindowOpen) DrawReconAndHoloMap(st);
@@ -61,7 +74,11 @@ public class FrostpunkReconModule : MonoBehaviour
         if (toastTimer > 0f)
         {
             Rect tr = new Rect(Screen.width * 0.5f - 300f, 40f, 600f, 32f);
-            GUI.color = new Color(0.08f, 0.42f, 0.28f, 0.99f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
+            GUI.color = AmberGold;
+            GUI.DrawTexture(new Rect(tr.x - 1f, tr.y - 1f, tr.width + 2f, tr.height + 2f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.98f);
+            GUI.DrawTexture(tr, Texture2D.whiteTexture);
+            GUI.color = Color.white;
             GUI.Label(tr, toastMsg, st);
         }
     }
@@ -70,7 +87,13 @@ public class FrostpunkReconModule : MonoBehaviour
         Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
         float w = 720f, h = 410f;
         Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
-        GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.98f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
+        GUI.color = new Color(IceCyan.r, IceCyan.g, IceCyan.b, 0.55f);
+        GUI.DrawTexture(new Rect(win.x - 1f, win.y - 1f, win.width + 2f, win.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.98f);
+        GUI.DrawTexture(win, Texture2D.whiteTexture);
+        GUI.color = AmberGold;
+        GUI.DrawTexture(new Rect(win.x, win.y, 4f, win.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
 
         string termName = JanusPrimeMainframeModule.IsPrimeOnline ? "МЕЙНФРЕЙМ «ЯНУС-ПРАЙМ»" : "ПОРТАТИВНЫЙ ТЕРМИНАЛ «ЯНУС-М1»";
         GUI.Label(new Rect(win.x + 15, win.y + 8, w - 30, 24),
@@ -100,9 +123,8 @@ public class FrostpunkReconModule : MonoBehaviour
             }
         }
 
-        // Предпросмотр голо-схемы перед рейдом (Чёрный экран vs Просвеченные верхние ярусы + помехи внизу)
         Rect preview = new Rect(win.x + 18, win.y + 182f, w - 36f, 170f);
-        GUI.color = SectorScanned[TargetSectorIndex] ? new Color(0.06f, 0.18f, 0.26f, 1f) : new Color(0.02f, 0.02f, 0.03f, 1f);
+        GUI.color = SectorScanned[TargetSectorIndex] ? new Color(0.05f, 0.14f, 0.22f, 1f) : new Color(0.015f, 0.02f, 0.03f, 1f);
         GUI.DrawTexture(preview, Texture2D.whiteTexture); GUI.color = Color.white;
 
         if (!SectorScanned[TargetSectorIndex])

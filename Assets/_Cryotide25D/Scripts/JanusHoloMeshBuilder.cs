@@ -1,12 +1,87 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Топографический 3D-макет стола «Янус»: голографический URP-шейдер, белоснежные хребты и подсветка разлома снизу.
+/// Интерактивная 3D голо-кнопка на кромке стола «Янус».
+/// </summary>
+public class JanusTableHoloButton : MonoBehaviour
+{
+    public Action OnPressed;
+    private Renderer plateRenderer;
+    private Renderer ringRenderer;
+    private Material matNormal;
+    private Material matSelected;
+    private Material matHover;
+    private bool isSelected;
+    private bool isHovered;
+    private Vector3 baseLocalPos;
+
+    public void Init(Renderer plate, Renderer ring, Color baseColor, Color activeColor)
+    {
+        plateRenderer = plate;
+        ringRenderer = ring;
+        baseLocalPos = transform.localPosition;
+        matNormal = JanusVisualPolisher.CreateGlowMat(baseColor, 1.3f);
+        matHover = JanusVisualPolisher.CreateGlowMat(Color.Lerp(baseColor, activeColor, 0.5f), 2.1f);
+        matSelected = JanusVisualPolisher.CreateGlowMat(activeColor, 2.8f);
+        RefreshVisual();
+    }
+
+    public void SetSelected(bool selected)
+    {
+        isSelected = selected;
+        RefreshVisual();
+    }
+
+    void OnMouseEnter()
+    {
+        if (JanusTacticalUI.IsPointerOverUI()) return;
+        isHovered = true;
+        RefreshVisual();
+    }
+
+    void OnMouseExit()
+    {
+        isHovered = false;
+        RefreshVisual();
+    }
+
+    void OnMouseDown()
+    {
+        if (JanusTacticalUI.IsPointerOverUI()) return;
+        OnPressed?.Invoke();
+    }
+
+    void Update()
+    {
+        float targetY = baseLocalPos.y + (isSelected ? 0.012f : (isHovered ? 0.007f : 0f));
+        Vector3 lp = transform.localPosition;
+        lp.y = Mathf.Lerp(lp.y, targetY, Time.unscaledDeltaTime * 14f);
+        transform.localPosition = lp;
+    }
+
+    private void RefreshVisual()
+    {
+        Material m = isSelected ? matSelected : (isHovered ? matHover : matNormal);
+        if (plateRenderer != null) plateRenderer.sharedMaterial = m;
+        if (ringRenderer != null) ringRenderer.sharedMaterial = m;
+    }
+}
+
+/// <summary>
+/// Топографический 3D-макет стола «Янус»: голографический URP-шейдер, слои Blindspot и сенсорные кнопки на стекле.
 /// </summary>
 public static class JanusHoloMeshBuilder
 {
-    public static GameObject Build(Vector3 worldCenter, JanusHoloTable.ExpeditionNode[] nodes, out Transform[] markers, out Transform turntable)
+    public static GameObject Build(
+        Vector3 worldCenter,
+        JanusHoloTable.ExpeditionNode[] nodes,
+        out Transform[] markers,
+        out Transform turntable,
+        out GameObject layerTacticalObj,
+        out GameObject layerThalassaObj,
+        out JanusTableHoloButton[] dockButtons)
     {
         GameObject holoRoot = new GameObject("Janus_3D_Hologram");
         holoRoot.transform.position = worldCenter;
@@ -63,11 +138,20 @@ public static class JanusHoloMeshBuilder
             GameObject pin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pin.transform.SetParent(turntable);
             pin.transform.localPosition = nodePos + Vector3.up * 0.095f;
-            Object.Destroy(pin.GetComponent<Collider>());
+            UnityEngine.Object.Destroy(pin.GetComponent<Collider>());
             pin.GetComponent<Renderer>().sharedMaterial = JanusVisualPolisher.CreateGlowMat(
                 i == 0 ? new Color(1f, 0.60f, 0.10f) : new Color(0.35f, 0.95f, 1f), 2.3f);
             markers[i] = pin.transform;
         }
+
+        layerTacticalObj = BuildTacticalLinksLayer(turntable, nodes);
+        layerTacticalObj.SetActive(false);
+
+        layerThalassaObj = BuildThalassaLayer(turntable);
+        layerThalassaObj.SetActive(false);
+
+        dockButtons = BuildFrontGlassButtons(holoRoot.transform);
+
         GameObject depthRig = new GameObject("Janus_DepthScale_Anchor");
         depthRig.transform.SetParent(turntable);
         depthRig.transform.localPosition = new Vector3(-0.74f, 0.005f, -0.415f);
@@ -82,6 +166,122 @@ public static class JanusHoloMeshBuilder
 
         SpawnHoloDustParticles(holoRoot.transform);
         return holoRoot;
+    }
+
+    private static GameObject BuildTacticalLinksLayer(Transform parent, JanusHoloTable.ExpeditionNode[] nodes)
+    {
+        GameObject root = new GameObject("Janus_Layer_BlindspotLinks");
+        root.transform.SetParent(parent);
+        root.transform.localPosition = Vector3.zero;
+
+        Material arcMat = JanusVisualPolisher.CreateGlowMat(new Color(1f, 0.55f, 0.08f), 2.8f);
+        Material pulseMat = JanusVisualPolisher.CreateGlowMat(new Color(0.20f, 0.95f, 1f), 2.4f);
+
+        for (int i = 0; nodes.Length > i; i++)
+        {
+            Vector3 pNode = new Vector3(nodes[i].LocalPos.x, SampleHeight(nodes[i].LocalPos.x, nodes[i].LocalPos.z) + 0.02f, nodes[i].LocalPos.z);
+            BuildArcLine(root.transform, new Vector3(-0.78f, 0.04f, -0.34f), pNode, 0.16f + i * 0.04f, arcMat);
+            BuildRing(root.transform, pNode + Vector3.up * 0.01f, 0.15f, 24, pulseMat);
+        }
+
+        MakeBox(root.transform, new Vector3(-0.78f, 0.04f, -0.34f), new Vector3(0.08f, 0.012f, 0.05f), arcMat);
+        return root;
+    }
+
+    private static GameObject BuildThalassaLayer(Transform parent)
+    {
+        GameObject root = new GameObject("Janus_Layer_Thalassa");
+        root.transform.SetParent(parent);
+        root.transform.localPosition = Vector3.zero;
+
+        Material veinMat = JanusVisualPolisher.CreateGlowMat(new Color(0.08f, 1.0f, 0.82f), 3.0f);
+        Material radMat = JanusVisualPolisher.CreateGlowMat(new Color(1.0f, 0.28f, 0.12f), 2.6f);
+
+        BuildArcLine(root.transform, new Vector3(-0.55f, -0.18f, 0.18f), new Vector3(0.02f, -0.24f, -0.18f), -0.04f, veinMat);
+        BuildArcLine(root.transform, new Vector3(0.02f, -0.24f, -0.18f), new Vector3(0.52f, -0.16f, 0.10f), -0.03f, veinMat);
+
+        BuildRing(root.transform, new Vector3(0.02f, -0.10f, -0.18f), 0.22f, 28, radMat);
+        BuildRing(root.transform, new Vector3(0.02f, -0.16f, -0.18f), 0.14f, 24, radMat);
+        return root;
+    }
+
+    private static JanusTableHoloButton[] BuildFrontGlassButtons(Transform holoRoot)
+    {
+        GameObject dock = new GameObject("Janus_Front_HoloDock");
+        dock.transform.SetParent(holoRoot);
+        dock.transform.localPosition = new Vector3(-0.36f, -0.295f, -0.435f);
+
+        JanusTableHoloButton[] buttons = new JanusTableHoloButton[3];
+        Color[] baseColors =
+        {
+            new Color(0.08f, 0.55f, 0.78f),
+            new Color(0.85f, 0.45f, 0.08f),
+            new Color(0.06f, 0.72f, 0.60f)
+        };
+        Color[] activeColors =
+        {
+            new Color(0.20f, 0.90f, 1.0f),
+            new Color(1.0f, 0.68f, 0.16f),
+            new Color(0.18f, 1.0f, 0.85f)
+        };
+
+        for (int i = 0; 3 > i; i++)
+        {
+            float bx = i * 0.18f;
+            GameObject btnObj = new GameObject($"HoloDock_Btn_{i}");
+            btnObj.transform.SetParent(dock.transform);
+            btnObj.transform.localPosition = new Vector3(bx, 0f, 0f);
+            btnObj.transform.localRotation = Quaternion.Euler(28f, 0f, 0f);
+
+            var col = btnObj.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.15f, 0.035f, 0.07f);
+
+            GameObject plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plate.transform.SetParent(btnObj.transform);
+            plate.transform.localPosition = Vector3.zero;
+            plate.transform.localScale = new Vector3(0.13f, 0.004f, 0.045f);
+            UnityEngine.Object.Destroy(plate.GetComponent<Collider>());
+
+            GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            core.transform.SetParent(btnObj.transform);
+            core.transform.localPosition = new Vector3(0f, 0.005f, 0f);
+            core.transform.localScale = new Vector3(0.022f, 0.003f, 0.022f);
+            UnityEngine.Object.Destroy(core.GetComponent<Collider>());
+
+            var holoBtn = btnObj.AddComponent<JanusTableHoloButton>();
+            holoBtn.Init(plate.GetComponent<Renderer>(), core.GetComponent<Renderer>(), baseColors[i], activeColors[i]);
+            buttons[i] = holoBtn;
+        }
+
+        return buttons;
+    }
+
+
+
+    private static void BuildArcLine(Transform parent, Vector3 a, Vector3 b, float arcHeight, Material mat)
+    {
+        int steps = 16;
+        Vector3 prev = a;
+        for (int s = 1; steps >= s; s++)
+        {
+            float t = (float)s / steps;
+            Vector3 p = Vector3.Lerp(a, b, t);
+            p.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
+            MakeLine(parent, prev, p, 0.0032f, mat);
+            prev = p;
+        }
+    }
+
+    private static void BuildRing(Transform parent, Vector3 center, float radius, int segments, Material mat)
+    {
+        for (int i = 0; segments > i; i++)
+        {
+            float a0 = (float)i / segments * Mathf.PI * 2f;
+            float a1 = (float)(i + 1) / segments * Mathf.PI * 2f;
+            Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
+            Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
+            MakeLine(parent, p0, p1, 0.0024f, mat);
+        }
     }
 
     private static void BuildDashedSurfaceRoute(Transform parent, Vector3 startXZ, Vector3 endXZ, Material mat)
@@ -127,7 +327,6 @@ public static class JanusHoloMeshBuilder
         Vector3? p1 = EdgeCross(a, b, h);
         Vector3? p2 = EdgeCross(b, c, h);
         Vector3? p3 = EdgeCross(c, a, h);
-
         Vector3 first = Vector3.zero, second = Vector3.zero;
         int found = 0;
         if (p1.HasValue) { first = p1.Value; found++; }
@@ -140,6 +339,7 @@ public static class JanusHoloMeshBuilder
             indices.Add(pts.Count); pts.Add(second);
         }
     }
+
     private static Vector3? EdgeCross(Vector3 v1, Vector3 v2, float h)
     {
         if ((v1.y >= h && v2.y >= h) || (h > v1.y && h > v2.y)) return null;
@@ -221,6 +421,7 @@ public static class JanusHoloMeshBuilder
         verts[idx] = b; colors[idx] = finalCol; tris[idx] = idx; idx++;
         verts[idx] = c; colors[idx] = finalCol; tris[idx] = idx; idx++;
     }
+
     private static void BuildNodeMiniature(Transform parent, int index, Vector3 pos)
     {
         Material bunkerMat = JanusVisualPolisher.CreateGlowMat(new Color(0.06f, 0.12f, 0.20f), 0.3f);
@@ -266,7 +467,7 @@ public static class JanusHoloMeshBuilder
     {
         GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
         b.transform.SetParent(parent); b.transform.localPosition = pos; b.transform.localScale = scale;
-        Object.Destroy(b.GetComponent<Collider>()); b.GetComponent<Renderer>().sharedMaterial = mat;
+        UnityEngine.Object.Destroy(b.GetComponent<Collider>()); b.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     private static void MakeLine(Transform parent, Vector3 p1, Vector3 p2, float thickness, Material mat)
@@ -275,6 +476,6 @@ public static class JanusHoloMeshBuilder
         seg.transform.SetParent(parent); seg.transform.localPosition = (p1 + p2) * 0.5f;
         seg.transform.localRotation = Quaternion.LookRotation(p2 - p1);
         seg.transform.localScale = new Vector3(thickness, thickness, Vector3.Distance(p1, p2));
-        Object.Destroy(seg.GetComponent<Collider>()); seg.GetComponent<Renderer>().sharedMaterial = mat;
+        UnityEngine.Object.Destroy(seg.GetComponent<Collider>()); seg.GetComponent<Renderer>().sharedMaterial = mat;
     }
 }

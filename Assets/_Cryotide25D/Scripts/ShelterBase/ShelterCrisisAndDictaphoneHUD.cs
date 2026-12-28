@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Компактный тактический HUD базы (Вариант 1): тонкая полоска-цель Циклона и свёрнутый диктофон наверху.
+/// Компактный тактический HUD базы в стиле Deus Ex: полоска-цель Циклона и свёрнутый диктофон под кнопкой чертежей.
 /// </summary>
 public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
 {
@@ -17,6 +17,9 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
     public static readonly List<VoiceLogEntry> Logs = new List<VoiceLogEntry>(16);
     public static string BoostedLootSector { get; private set; } = "";
     public static int CycloneDeadlineDay = 5;
+
+    private static readonly Color AmberGold = new Color(0.961f, 0.557f, 0.078f, 1f);
+    private static readonly Color IceCyan = new Color(0.141f, 0.784f, 1.0f, 1f);
 
     private bool isExpanded = false;
     private int lastCheckedDay = -1;
@@ -46,7 +49,7 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
             Speaker = speaker,
             Message = msg,
             LinkedSector = sector,
-            TagColor = col ?? new Color(0.25f, 0.85f, 1f)
+            TagColor = col ?? IceCyan
         });
         if (!string.IsNullOrEmpty(sector)) BoostedLootSector = sector;
     }
@@ -54,7 +57,7 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
     void Start()
     {
         if (Logs.Count == 0)
-            AddEntry("КИРА", "Связь с центром оборвана. Нужно укрепить обшивку и заправить Талассу до Циклона.", "", new Color(0.25f, 0.90f, 1f));
+            AddEntry("КИРА", "Связь с центром оборвана. Нужно укрепить обшивку и заправить Талассу до Циклона.", "", IceCyan);
     }
 
     void Update()
@@ -74,12 +77,11 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
                 "ABYSSAL DOCK", new Color(0.22f, 0.95f, 0.65f));
         else if (12f > ExpeditionBagData.StoredScrapKg)
             AddEntry("КАЙ (ИНЖЕНЕР)", "На складе мало лома. Сканер «Януса» показал залежи титана в SECTOR B7.",
-                "SECTOR B7", new Color(1f, 0.68f, 0.16f));
+                "SECTOR B7", AmberGold);
         else if (!ExpeditionSectorProfile.Relay04NetworkRestored)
             AddEntry("КАЙ (ИНЖЕНЕР)", "Помехи на частоте. Запуск ядра в RELAY 04 усилит сканер и дух отряда.",
-                "RELAY 04", new Color(0.45f, 0.85f, 1f));
+                "RELAY 04", IceCyan);
     }
-
     void OnGUI()
     {
         if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen ||
@@ -94,14 +96,19 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
     {
         int daysLeft = Mathf.Max(0, CycloneDeadlineDay - ShelterState.Day);
         bool ready = ShelterState.Thalassa >= 75f && ShelterState.Hull >= 80f;
+        Color accent = ready ? new Color(0.22f, 0.95f, 0.65f, 1f) : AmberGold;
 
-        Rect r = new Rect(18f, 50f, 440f, 24f);
-        GUI.color = ready ? new Color(0.08f, 0.30f, 0.20f, 0.90f) : new Color(0.28f, 0.16f, 0.05f, 0.90f);
+        Rect r = new Rect(18f, 44f, 446f, 26f);
+        GUI.color = new Color(accent.r, accent.g, accent.b, 0.45f);
+        GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.94f);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(r.x, r.y, 3.5f, r.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(8, 6, 0, 0) };
-        st.normal.textColor = ready ? new Color(0.55f, 1f, 0.72f) : new Color(1f, 0.84f, 0.36f);
+        GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 0, 0) };
+        st.normal.textColor = ready ? new Color(0.55f, 1f, 0.72f) : new Color(0.98f, 0.85f, 0.42f);
 
         string txt = ready
             ? $"✅ СТАНЦИЯ ГОТОВА К ЦИКЛОНУ (Таласса {ShelterState.Thalassa:F0}% | Обшивка {ShelterState.Hull:F0}%)"
@@ -111,16 +118,21 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
 
     private void DrawCompactDictaphone()
     {
-        float btnW = 195f;
-        float x = Screen.width - btnW - 18f;
-        float y = 50f;
+        float btnW = 236f;
+        float x = Screen.width - btnW - 16f;
+        float y = 76f;
+        Color accent = hasUnread ? AmberGold : IceCyan;
 
         GUIStyle hdrSt = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        hdrSt.normal.textColor = hasUnread ? new Color(1f, 0.88f, 0.32f) : Color.white;
+        hdrSt.normal.textColor = hasUnread ? new Color(1f, 0.84f, 0.34f) : new Color(0.92f, 0.97f, 1f);
 
-        Rect hdrRect = new Rect(x, y, btnW, 26f);
-        GUI.color = hasUnread ? new Color(0.22f, 0.18f, 0.08f, 0.96f) : new Color(0.06f, 0.12f, 0.18f, 0.95f);
+        Rect hdrRect = new Rect(x, y, btnW, 28f);
+        GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f);
+        GUI.DrawTexture(new Rect(hdrRect.x - 1f, hdrRect.y - 1f, hdrRect.width + 2f, hdrRect.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.96f);
         GUI.DrawTexture(hdrRect, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(hdrRect.x, hdrRect.y, 3.5f, hdrRect.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
         string label = isExpanded ? "🎙️ ДИКТОФОН [СВЕРНУТЬ ▲]" : $"🎙️ ДИКТОФОН ({Logs.Count}){(hasUnread ? " ●" : "")}";
@@ -132,21 +144,25 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
 
         if (!isExpanded) return;
 
+        // Раскрываемся на Y = 140 (строго под кнопкой Разведки ледника Y = 108..136)
         float panelW = 340f;
-        float panelX = Screen.width - panelW - 18f;
+        float panelX = Screen.width - panelW - 16f;
+        float dropY = 140f;
         int showCount = Mathf.Min(3, Logs.Count);
         float bodyH = showCount * 54f + 8f;
 
-        GUI.color = new Color(0.04f, 0.07f, 0.11f, 0.96f);
-        GUI.DrawTexture(new Rect(panelX, y + 28f, panelW, bodyH), Texture2D.whiteTexture);
+        GUI.color = new Color(IceCyan.r, IceCyan.g, IceCyan.b, 0.45f);
+        GUI.DrawTexture(new Rect(panelX - 1f, dropY - 1f, panelW + 2f, bodyH + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.97f);
+        GUI.DrawTexture(new Rect(panelX, dropY, panelW, bodyH), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
         GUIStyle msgSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, wordWrap = true, padding = new RectOffset(8, 8, 3, 3) };
         for (int i = 0; showCount > i; i++)
         {
             var entry = Logs[Logs.Count - 1 - i];
-            Rect row = new Rect(panelX + 5f, y + 32f + i * 54f, panelW - 10f, 50f);
-            GUI.color = new Color(0.08f, 0.13f, 0.19f, 0.96f);
+            Rect row = new Rect(panelX + 5f, dropY + 4f + i * 54f, panelW - 10f, 50f);
+            GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.96f);
             GUI.DrawTexture(row, Texture2D.whiteTexture);
             GUI.color = Color.white;
 
@@ -156,4 +172,3 @@ public class ShelterCrisisAndDictaphoneHUD : MonoBehaviour
         }
     }
 }
-

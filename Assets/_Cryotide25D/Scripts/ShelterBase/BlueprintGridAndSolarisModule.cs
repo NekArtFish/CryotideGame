@@ -11,7 +11,6 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
     public static bool ChestRelocatedToSub2;
     public static bool JanusPrimeAwakened;
 
-    // Уровни прокачки 7 отдельных веток (0..2) и 4 ячеек матрицы «Солярис»
     public static readonly int[] BranchTiers = new int[7];
     public static readonly int[] SolarisNodes = new int[4];
 
@@ -25,6 +24,9 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
         "6. Оружие (Гидро/ЭМИ -> Гарпун -> Конденсатор)",
         "7. Снаряжение (Снегоступы -> Термо -> Разгрузка)"
     };
+
+    private static readonly Color AmberGold = new Color(0.961f, 0.557f, 0.078f, 1f);
+    private static readonly Color IceCyan = new Color(0.141f, 0.784f, 1.0f, 1f);
 
     private Transform hero;
     private string toastMsg = "";
@@ -49,31 +51,44 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
         if (toastTimer > 0f) toastTimer -= Time.deltaTime;
         if (Input.GetKeyDown(KeyCode.B)) GridOpen = !GridOpen;
 
-        // Пассивные бонусы от прокачанных ячеек матрицы «Солярис» (после открытия SECTOR ZERO)
         if (ShelterComplexExpander.SectorZeroOpened)
         {
             if (SolarisNodes[0] > 0) ShelterState.Temperature = Mathf.Min(24f, ShelterState.Temperature + SolarisNodes[0] * 0.12f * Time.deltaTime);
             if (SolarisNodes[1] > 0) ShelterState.Thalassa = Mathf.Min(100f, ShelterState.Thalassa + SolarisNodes[1] * 0.08f * Time.deltaTime);
         }
 
-        // Взаимодействие с панелью «Солярис» у 3-этажного Янтарного Реактора (Y = -8.0 или -12.0, X < -12)
         if (hero != null && ShelterComplexExpander.SectorZeroOpened && -12.5f > hero.position.x && -5.5f > hero.position.y && Input.GetKeyDown(KeyCode.E))
             SolarisOpen = !SolarisOpen;
     }
+
     void OnGUI()
     {
         GUI.depth = -35;
         GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        st.normal.textColor = Color.white;
+        st.normal.textColor = new Color(0.95f, 0.98f, 1f);
 
-        // Кнопка быстрого открытия Сетки Чертежей и Режима Перестановки сверху справа
-        if (GUI.Button(new Rect(Screen.width - 235f, 44f, 220f, 28f), GridOpen ? "✖ ЗАКРЫТЬ ЧЕРТЕЖИ [B]" : "📐 СЕТКА ЧЕРТЕЖЕЙ / БАЗА [B]"))
+        // Верхний слот правого верхнего HUD (строго над Диктофоном, без перекрытия)
+        Rect btnRect = new Rect(Screen.width - 252f, 44f, 236f, 28f);
+        Color accent = GridOpen ? AmberGold : IceCyan;
+        GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f);
+        GUI.DrawTexture(new Rect(btnRect.x - 1f, btnRect.y - 1f, btnRect.width + 2f, btnRect.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.96f);
+        GUI.DrawTexture(btnRect, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(btnRect.x, btnRect.y, 3.5f, btnRect.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        if (GUI.Button(btnRect, GridOpen ? "✖ ЗАКРЫТЬ ЧЕРТЕЖИ [B]" : "📐 СЕТКА ЧЕРТЕЖЕЙ / БАЗА [B]", st))
             GridOpen = !GridOpen;
 
         if (hero != null && ShelterComplexExpander.SectorZeroOpened && -12.5f > hero.position.x && -5.5f > hero.position.y && !SolarisOpen)
         {
             Rect sr = new Rect(Screen.width * 0.5f - 195f, Screen.height - 135f, 390f, 30f);
-            GUI.color = new Color(0.65f, 0.35f, 0.05f, 0.96f); GUI.DrawTexture(sr, Texture2D.whiteTexture); GUI.color = Color.white;
+            GUI.color = AmberGold;
+            GUI.DrawTexture(new Rect(sr.x - 1f, sr.y - 1f, sr.width + 2f, sr.height + 2f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.05f, 0.035f, 0.02f, 0.96f);
+            GUI.DrawTexture(sr, Texture2D.whiteTexture);
+            GUI.color = Color.white;
             if (GUI.Button(sr, "☀️ МАТРИЦА ЯНТАРНОГО РЕАКТОРА «СОЛЯРИС» [E]", st)) SolarisOpen = true;
         }
 
@@ -83,7 +98,11 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
         if (toastTimer > 0f)
         {
             Rect tr = new Rect(Screen.width * 0.5f - 290f, 40f, 580f, 32f);
-            GUI.color = new Color(0.08f, 0.42f, 0.28f, 0.99f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
+            GUI.color = AmberGold;
+            GUI.DrawTexture(new Rect(tr.x - 1f, tr.y - 1f, tr.width + 2f, tr.height + 2f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.98f);
+            GUI.DrawTexture(tr, Texture2D.whiteTexture);
+            GUI.color = Color.white;
             GUI.Label(tr, toastMsg, st);
         }
     }
@@ -93,10 +112,16 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
         Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
         float w = 720f, h = 430f;
         Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
-        GUI.color = new Color(0.05f, 0.08f, 0.12f, 0.98f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
+        GUI.color = new Color(IceCyan.r, IceCyan.g, IceCyan.b, 0.55f);
+        GUI.DrawTexture(new Rect(win.x - 1f, win.y - 1f, win.width + 2f, win.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.025f, 0.04f, 0.065f, 0.98f);
+        GUI.DrawTexture(win, Texture2D.whiteTexture);
+        GUI.color = AmberGold;
+        GUI.DrawTexture(new Rect(win.x, win.y, 4f, win.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
 
         GUI.Label(new Rect(win.x + 15, win.y + 8, w - 30, 24),
-            $"📐 ИНЖЕНЕРНАЯ СЕТКА ЧЕРТЕЖЕЙ (THEY ARE BILLIONS) | Лом: {ExpeditionBagData.StoredScrapKg:F1} кг", st);
+            $"📐 ИНЖЕНЕРНАЯ СЕТКА ЧЕРТЕЖЕЙ | Титановый лом: {ExpeditionBagData.StoredScrapKg:F1} кг", st);
 
         for (int i = 0; 7 > i; i++)
         {
@@ -118,7 +143,6 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
             }
         }
 
-        // Голографическая перестановка мебели на базе
         float py = win.y + 312f;
         if (GUI.Button(new Rect(win.x + 16, py, 336f, 36f),
             BunksRelocated ? "✅ Койки перенесены в безопасный отсек" : "🛏️ Перенести койки от люка в подвал (-1)"))
@@ -150,7 +174,11 @@ public class BlueprintGridAndSolarisModule : MonoBehaviour
         Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
         float w = 560f, h = 320f;
         Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
-        GUI.color = new Color(0.08f, 0.06f, 0.04f, 0.98f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
+        GUI.color = AmberGold;
+        GUI.DrawTexture(new Rect(win.x - 1f, win.y - 1f, win.width + 2f, win.height + 2f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.04f, 0.03f, 0.02f, 0.98f);
+        GUI.DrawTexture(win, Texture2D.whiteTexture);
+        GUI.color = Color.white;
 
         GUI.Label(new Rect(win.x + 15, win.y + 10, w - 30, 26), "☀️ ЯНТАРНЫЙ РЕАКТОР «СОЛЯРИС» (МАТРИЦА ЭНЕРГИИ)", st);
         string[] nodes = { "🔥 Термо-контур базы (Авто-обогрев)", "⚡ Регенерация Талассы (+Энергия)", "🏹 Синтез стрел «Сизигии»", "🛡️ Силовой каркас обшивки" };

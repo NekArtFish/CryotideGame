@@ -57,7 +57,6 @@ public class HeroLocomotion25D : MonoBehaviour
             fallPeakY = transform.position.y;
             return;
         }
-
         Vector3 pos = transform.position;
         if (!isJumping && rollTimer <= 0f && Input.GetKeyDown(KeyCode.C) && (!IsCrouching || !HeroPhysicsProbes25D.IsBlockedAt(transform, pos, false)))
             SetCrouch(!IsCrouching);
@@ -66,7 +65,11 @@ public class HeroLocomotion25D : MonoBehaviour
         float inputX = Input.GetAxisRaw("Horizontal");
         bool mouseSprint = false;
 
-        if (Mathf.Abs(inputX) < 0.05f && Mathf.Abs(inputZ) < 0.05f && mouseNav != null && mouseNav.HasMoveTarget)
+        bool manualInput = Mathf.Abs(inputX) > 0.05f || Mathf.Abs(inputZ) > 0.05f || Input.GetKeyDown(KeyCode.Escape);
+        if (manualInput && mouseNav != null && mouseNav.HasMoveTarget)
+            mouseNav.CancelNavigation();
+
+        if (!manualInput && mouseNav != null && mouseNav.HasMoveTarget)
         {
             Vector3 tgt = mouseNav.MoveTarget;
             bool needUpper = tgt.y > 2.2f;
@@ -104,7 +107,6 @@ public class HeroLocomotion25D : MonoBehaviour
         float faceDir = Mathf.Abs(inputX) > 0.05f ? Mathf.Sign(inputX) : (transform.forward.x >= 0f ? 1f : -1f);
         if (Mathf.Abs(inputX) > 0.05f && rollTimer <= 0f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, (inputX > 0f ? 90f : -90f) + modelYawOffset, 0f), Time.deltaTime * 20f);
-
         float curWeight = StormAndWeightSystem.Instance != null ? StormAndWeightSystem.Instance.CurrentWeight : 0f;
         float weightMult = Mathf.Lerp(1.0f, 0.35f, Mathf.Clamp01(curWeight / 25f));
         float sprintMult = mouseSprint ? 1.45f : (sprintModule != null ? sprintModule.GetSpeedMultiplier(inputX) : 1f);
@@ -181,4 +183,3 @@ public class HeroLocomotion25D : MonoBehaviour
         }
     }
 }
-

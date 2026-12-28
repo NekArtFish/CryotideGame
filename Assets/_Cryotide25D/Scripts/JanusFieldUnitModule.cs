@@ -1,17 +1,26 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Портативный полевой терминал «Янус-М1» на верхнем этаже (Y = +4.0): работает до вскрытия SECTOR ZERO.
+/// Портативный полевой терминал «Янус-М1» на верхнем этаже (Y = +4.0): работает до и после вылазок.
 /// </summary>
 public class JanusFieldUnitModule : MonoBehaviour
 {
     private Transform hero;
     private Transform unitTr;
     private GUIStyle cachedPromptStyle;
-    private bool spawned;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void AutoBootstrapOnBase()
+    private static void RegisterSceneHook()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        EnsureOnBase();
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => EnsureOnBase();
+
+    public static void EnsureOnBase()
     {
         if (FindFirstObjectByType<ShelterComplexExpander>() == null) return;
         if (FindFirstObjectByType<JanusFieldUnitModule>() == null)
@@ -30,15 +39,8 @@ public class JanusFieldUnitModule : MonoBehaviour
 
     private void SpawnFieldUnit()
     {
-        if (spawned) return;
-        spawned = true;
-
         var existing = GameObject.Find("Janus_M1_FieldUnit");
-        if (existing != null)
-        {
-            unitTr = existing.transform;
-            return;
-        }
+        if (existing != null) { unitTr = existing.transform; return; }
 
         GameObject unit = GameObject.CreatePrimitive(PrimitiveType.Cube);
         unit.name = "Janus_M1_FieldUnit";
@@ -58,16 +60,14 @@ public class JanusFieldUnitModule : MonoBehaviour
             go.transform.position = new Vector3(0.0f, -7.52f, 0.42f);
             ui = go.AddComponent<JanusTacticalUI>();
         }
-        else if (!ui.gameObject.activeSelf)
-        {
-            ui.gameObject.SetActive(true);
-        }
+        else if (!ui.gameObject.activeSelf) ui.gameObject.SetActive(true);
 
         ui.OpenTable(true);
     }
 
     void Update()
     {
+        if (unitTr == null) SpawnFieldUnit();
         if (hero == null)
         {
             var mover = FindFirstObjectByType<ShelterPlayerMover>();

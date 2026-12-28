@@ -45,7 +45,7 @@ public class JanusHoloTable : MonoBehaviour
             RadiationRisk = "MODERATE (0.85 mSv)",
             PressureHazard = "EXTREME (SUBMERSIBLE)",
             StormWindow = "03:15 ДО БУРИ",
-            SceneName = "Sector_B7",
+            SceneName = "Abyssal_Dock",
             LocalPos = new Vector3(0.02f, 0.06f, -0.18f)
         },
         new ExpeditionNode
@@ -58,21 +58,33 @@ public class JanusHoloTable : MonoBehaviour
             RadiationRisk = "MINIMAL (0.04 mSv)",
             PressureHazard = "GALE WIND (-41°C)",
             StormWindow = "05:10 ДО БУРИ",
-            SceneName = "Sector_B7",
+            SceneName = "Relay_04",
             LocalPos = new Vector3(0.48f, 0.22f, 0.12f)
         }
     };
 
     public Action<int> OnNodeClicked;
-    public Vector3 HoloCenterWorld => new Vector3(transform.position.x, 3.64f, transform.position.z);
+
+    private Vector3 anchorWorld;
+    private bool hasCustomAnchor;
+    public Vector3 HoloCenterWorld => hasCustomAnchor ? anchorWorld : new Vector3(transform.position.x, transform.position.y + 1.10f, transform.position.z);
 
     private GameObject holoRoot;
     private Transform turntable;
     private Transform[] nodeMarkers;
+    private GUIStyle cachedDepthStyle;
+    private GUIStyle cachedCardBtn;
     private int selectedIndex = 0;
     private float targetZoom = 1.0f;
     private float currentZoom = 1.0f;
     private Vector3 panOffset = Vector3.zero;
+
+    public void SetAnchor(Vector3 worldCenter)
+    {
+        anchorWorld = worldCenter;
+        hasCustomAnchor = true;
+        if (holoRoot != null) holoRoot.transform.position = HoloCenterWorld;
+    }
 
     public void SetVisible(bool active)
     {
@@ -131,18 +143,24 @@ public class JanusHoloTable : MonoBehaviour
     {
         if (holoRoot == null || !holoRoot.activeSelf || Camera.main == null || nodeMarkers == null) return;
 
+        if (cachedDepthStyle == null)
+        {
+            cachedDepthStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            cachedDepthStyle.normal.textColor = new Color(0.75f, 0.95f, 1f, 0.95f);
+        }
+        if (cachedCardBtn == null)
+            cachedCardBtn = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(6, 4, 4, 4) };
+
         GUI.depth = 0;
         Transform scaleAnchor = holoRoot.transform.Find("Holo_Turntable/Janus_DepthScale_Anchor");
         if (scaleAnchor != null)
         {
-            GUIStyle depthStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
-            depthStyle.normal.textColor = new Color(0.75f, 0.95f, 1f, 0.95f);
             string[] depths = { "0 m", "-500 m", "-1,000 m", "-2,000 m", "-4,000 m", "-6,000 m" };
             for (int d = 0; depths.Length > d; d++)
             {
                 Vector3 wp = scaleAnchor.TransformPoint(new Vector3(-0.015f, -d * 0.048f, 0f));
                 Vector3 sp = Camera.main.WorldToScreenPoint(wp);
-                if (sp.z > 0f) GUI.Label(new Rect(sp.x - 68f, Screen.height - sp.y - 9f, 64f, 18f), depths[d], depthStyle);
+                if (sp.z > 0f) GUI.Label(new Rect(sp.x - 68f, Screen.height - sp.y - 9f, 64f, 18f), depths[d], cachedDepthStyle);
             }
         }
 
@@ -165,7 +183,6 @@ public class JanusHoloTable : MonoBehaviour
                         rects[j].y -= shiftY;
                     }
 
-        GUIStyle cardBtn = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, padding = new RectOffset(6, 4, 4, 4) };
         for (int i = 0; Nodes.Length > i; i++)
         {
             if (rects[i].width <= 0f) continue;
@@ -175,10 +192,10 @@ public class JanusHoloTable : MonoBehaviour
             GUI.DrawTexture(rects[i], Texture2D.whiteTexture);
 
             GUI.color = Color.white;
-            cardBtn.normal.textColor = sel ? Color.black : new Color(0.85f, 0.98f, 1f);
+            cachedCardBtn.normal.textColor = sel ? Color.black : new Color(0.85f, 0.98f, 1f);
             string label = $"{(sel ? "▲ " : "△ ")}{Nodes[i].Name}\n{Nodes[i].Coords}\n{Nodes[i].ShortTag}";
 
-            if (GUI.Button(rects[i], label, cardBtn))
+            if (GUI.Button(rects[i], label, cachedCardBtn))
             {
                 selectedIndex = i;
                 OnNodeClicked?.Invoke(i);

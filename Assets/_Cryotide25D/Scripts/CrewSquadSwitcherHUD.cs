@@ -5,12 +5,24 @@ using UnityEngine;
 /// </summary>
 public class CrewSquadSwitcherHUD : MonoBehaviour
 {
+    private GUIStyle cachedBtnStyle;
+    private GUIStyle cachedPerkStyle;
+
     void Start() => CrewRosterState.ApplyActiveSuitTint();
 
     void OnGUI()
     {
         if (ShelterInteractable.IsReadingArchive || ShelterChestStation.IsOpen ||
             WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen || CrewRosterState.Active == null) return;
+
+        if (cachedBtnStyle == null)
+            cachedBtnStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+
+        if (cachedPerkStyle == null)
+        {
+            cachedPerkStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            cachedPerkStyle.normal.textColor = new Color(0.95f, 0.78f, 0.32f);
+        }
 
         GUI.depth = -15;
         int count = CrewRosterState.Roster.Count;
@@ -22,8 +34,6 @@ public class CrewSquadSwitcherHUD : MonoBehaviour
         GUI.color = new Color(0.05f, 0.08f, 0.12f, 0.96f);
         GUI.DrawTexture(new Rect(x0, y0, panelW, panelH), Texture2D.whiteTexture);
         GUI.color = Color.white;
-
-        GUIStyle btnSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
 
         for (int i = 0; count > i; i++)
         {
@@ -39,14 +49,12 @@ public class CrewSquadSwitcherHUD : MonoBehaviour
             if (avatar != null)
                 GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, 36f, 36f), avatar, ScaleMode.ScaleAndCrop);
 
-            btnSt.normal.textColor = active ? Color.white : new Color(0.75f, 0.88f, 0.96f);
+            cachedBtnStyle.normal.textColor = active ? Color.white : new Color(0.75f, 0.88f, 0.96f);
             if (GUI.Button(r, "", GUIStyle.none)) CrewRosterState.SelectOperative(i);
-            GUI.Label(new Rect(r.x + 43f, r.y + 3f, r.width - 45f, 36f), $"{op.DisplayName}\n[{op.RoleTitle}]", btnSt);
+            GUI.Label(new Rect(r.x + 43f, r.y + 3f, r.width - 45f, 36f), $"{op.DisplayName}\n[{op.RoleTitle}]", cachedBtnStyle);
         }
 
-        GUIStyle perkSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-        perkSt.normal.textColor = new Color(0.95f, 0.78f, 0.32f);
         var cur = CrewRosterState.Active;
-        GUI.Label(new Rect(x0 + 10f, y0 + 51f, panelW - 20f, 20f), $"★ {cur.DisplayName} ({cur.MaxWeight:F0} кг | {cur.BagSlots} яч.): {cur.PerkSummary}", perkSt);
+        GUI.Label(new Rect(x0 + 10f, y0 + 51f, panelW - 20f, 20f), $"★ {cur.DisplayName} ({cur.MaxWeight:F0} кг | {cur.BagSlots} яч.): {cur.PerkSummary}", cachedPerkStyle);
     }
 }

@@ -12,6 +12,7 @@ public class ShelterComplexExpander : MonoBehaviour
     private int lastRestDay = -1;
     private string toastMsg = "";
     private float toastTimer;
+    private GUIStyle cachedLabelStyle;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSectorZero() => SectorZeroOpened = false;
@@ -47,7 +48,6 @@ public class ShelterComplexExpander : MonoBehaviour
         foreach (var rend in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
         {
             if (rend.transform.IsChildOf(transform) || rend.GetComponentInParent<ShelterPlayerMover>() != null) continue;
-            // Сохраняем все дочерние 3D-детали интерактивных станций и объёмную голокарту стола «Янус»!
             if (rend.GetComponentInParent<PolarTraderStation>() != null || rend.GetComponentInParent<WorkbenchCore>() != null ||
                 rend.GetComponentInParent<ShelterChestStation>() != null || rend.GetComponentInParent<JanusTacticalUI>() != null) continue;
             rend.gameObject.SetActive(false);
@@ -88,6 +88,7 @@ public class ShelterComplexExpander : MonoBehaviour
         BuildReactorBayAndSectorZero(steelMat, lit);
         BuildWindowsAndFurniture(steelMat);
     }
+
     private void BuildTwoLaneFloor(string prefix, float topY, float minX, float maxX, float holeA, float holeB, Material mat)
     {
         float w = maxX - minX, cx = (minX + maxX) * 0.5f;
@@ -110,7 +111,6 @@ public class ShelterComplexExpander : MonoBehaviour
             if (w3 > 0.2f) MakeBlock($"{prefix}_Back3", new Vector3(rStart + w3 * 0.5f, topY - 0.25f, 1.05f), new Vector3(w3, 0.50f, 1.4f), mat);
         }
     }
-
     private void BuildPhysicalRampStaircases(Material steelMat)
     {
         float[] baseYs = { -4.0f, 0.0f, -8.0f, -12.0f, -12.0f };
@@ -152,7 +152,7 @@ public class ShelterComplexExpander : MonoBehaviour
         core.transform.SetParent(transform);
         core.transform.position = new Vector3(-17.8f, -8.0f, 0.65f);
         core.transform.localScale = new Vector3(1.85f, 3.7f, 1.85f);
-        core.GetComponent<Renderer>().material = JanusVisualPolisher.CreateGlowMat(new Color(1f, 0.55f, 0.06f), 2.2f);
+        core.GetComponent<Renderer>().sharedMaterial = JanusVisualPolisher.CreateGlowMat(new Color(1f, 0.55f, 0.06f), 2.2f);
 
         for (int r = 0; 5 > r; r++)
         {
@@ -189,14 +189,14 @@ public class ShelterComplexExpander : MonoBehaviour
             winMod.RegisterWindowRenderer(w, win.GetComponent<Renderer>());
         }
     }
+
     private void ArrangeAllStationsOnFloors()
     {
         var trader = FindFirstObjectByType<PolarTraderStation>();
         if (trader != null) { trader.gameObject.SetActive(true); trader.transform.position = new Vector3(12.2f, 0.90f, 0.65f); }
         var chest = FindFirstObjectByType<ShelterChestStation>();
-        if (chest != null) { chest.gameObject.SetActive(true); chest.transform.position = new Vector3(4.5f, 0.45f, 0.75f); }
+        if (chest != null) { chest.gameObject.SetActive(true); chest.transform.position = new Vector3(2.2f, 0.45f, 0.75f); }
 
-        // Стол с объёмной голокартой «Янус» строго перед мейнфреймом «ЯНУС-ПРАЙМ» на Y = -8.0!
         var janus = FindFirstObjectByType<JanusTacticalUI>();
         if (janus != null) { janus.gameObject.SetActive(true); janus.transform.position = new Vector3(0.0f, -7.52f, 0.42f); }
 
@@ -236,7 +236,7 @@ public class ShelterComplexExpander : MonoBehaviour
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = objName; go.transform.SetParent(transform); go.transform.position = pos; go.transform.localScale = scale;
-        go.GetComponent<Renderer>().material = mat;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
         return go;
     }
 
@@ -263,8 +263,11 @@ public class ShelterComplexExpander : MonoBehaviour
     void OnGUI()
     {
         if (hero == null || Camera.main == null) return;
-        GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        st.normal.textColor = Color.white;
+        if (cachedLabelStyle == null)
+        {
+            cachedLabelStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            cachedLabelStyle.normal.textColor = Color.white;
+        }
 
         if (2.2f > Mathf.Abs(hero.transform.position.y) && -3.0f > hero.transform.position.x && hero.transform.position.x > -9.2f)
         {
@@ -273,7 +276,7 @@ public class ShelterComplexExpander : MonoBehaviour
             {
                 Rect r = new Rect(Mathf.Clamp(sp.x - 185f, 14f, Screen.width - 384f), Screen.height - sp.y - 16f, 370f, 28f);
                 GUI.color = new Color(0.32f, 0.20f, 0.06f, 0.96f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
-                GUI.Label(r, "🛏️ ЖИЛОЙ КУБРИК — ОТДЫХ ОТРЯДА [E]", st);
+                GUI.Label(r, "🛏️ ЖИЛОЙ КУБРИК — ОТДЫХ ОТРЯДА [E]", cachedLabelStyle);
             }
         }
 
@@ -281,7 +284,7 @@ public class ShelterComplexExpander : MonoBehaviour
         {
             Rect tr = new Rect(Screen.width * 0.5f - 290f, 40f, 580f, 32f);
             GUI.color = new Color(0.08f, 0.42f, 0.28f, 0.99f); GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
-            GUI.Label(tr, toastMsg, st);
+            GUI.Label(tr, toastMsg, cachedLabelStyle);
         }
     }
 }

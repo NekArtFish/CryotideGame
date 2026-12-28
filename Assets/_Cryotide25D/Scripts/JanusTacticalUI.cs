@@ -2,143 +2,144 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Модуль тактического интерфейса стола «Янус»: портреты 4 классов в нижней панели и адаптивная вёрстка.
+/// Тактический голографический стол «Янус»: объёмная 3D-голограмма, статус разведки и выбор рейда.
 /// </summary>
-[RequireComponent(typeof(JanusHoloTable))]
 public class JanusTacticalUI : MonoBehaviour
 {
-    public bool IsOpen { get; private set; }
+    public static bool IsOpen { get; private set; }
 
+    private Transform hero;
+    private ShelterCameraRig camRig;
     private JanusHoloTable holoTable;
-    private JanusVisualPolisher polisher;
-    private int selectedNode = 0;
-    private int activeTab = 1;
+    private GUIStyle cachedStyle;
+    private bool openedFromFieldUnit;
+    private int selectedSector;
 
-    void Awake()
+    // Порядок синхронизирован с JanusHoloTable.Nodes: 0 = Sector_B7, 1 = Abyssal_Dock, 2 = Relay_04
+    private readonly string[] sectorIds = { "Sector_B7", "Abyssal_Dock", "Relay_04" };
+    private readonly string[] sectorTitles =
     {
-        holoTable = GetComponent<JanusHoloTable>();
-        polisher = GetComponent<JanusVisualPolisher>() ?? gameObject.AddComponent<JanusVisualPolisher>();
-        holoTable.OnNodeClicked += idx => selectedNode = idx;
+        "SECTOR B7 — Внешний периметр (Угроза: Низкая | Лом, Кирка)",
+        "ABYSSAL DOCK — Подлёдный док (Угроза: Высокая | Резак, Полыньи)",
+        "RELAY 04 — Вышка связи (Угроза: Средняя | Дешифратор, Схемы)"
+    };
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetJanus() => IsOpen = false;
+
+    void Start()
+    {
+        IsOpen = false;
+        var mover = FindFirstObjectByType<ShelterPlayerMover>();
+        if (mover != null) hero = mover.transform;
+        camRig = FindFirstObjectByType<ShelterCameraRig>();
+        EnsureHoloTable();
     }
 
-    public void OpenTable()
+    private void EnsureHoloTable()
     {
-        tableOpen = true;
-        var camRig = FindFirstObjectByType<ShelterCameraRig>();
+        if (holoTable != null) return;
+        holoTable = GetComponent<JanusHoloTable>() ?? FindFirstObjectByType<JanusHoloTable>(FindObjectsInactive.Include);
+        if (holoTable == null) holoTable = gameObject.AddComponent<JanusHoloTable>();
+        holoTable.OnNodeClicked += idx => selectedSector = idx;
+    }
+
+    public void OpenTable(bool isFieldUnit = false)
+    {
+        IsOpen = true;
+        openedFromFieldUnit = isFieldUnit;
+        EnsureHoloTable();
+
+        Vector3 basePos = isFieldUnit ? new Vector3(3.5f, 4.45f, 1.15f) : transform.position;
+        Vector3 holoCenter = basePos + new Vector3(0f, isFieldUnit ? 0.95f : 1.10f, isFieldUnit ? -0.35f : 0f);
+
+        holoTable.SetAnchor(holoCenter);
+        holoTable.SelectNode(selectedSector);
+        holoTable.SetVisible(true);
+
+        if (camRig == null) camRig = FindFirstObjectByType<ShelterCameraRig>();
         if (camRig != null)
-        {
-            Vector3 p = transform.position;
-            camRig.FocusOnTable(p + new Vector3(0f, 1.85f, -2.35f), p + new Vector3(0f, 0.45f, 0f));
-        }
+            camRig.FocusOnTable(holoCenter + new Vector3(0f, 1.25f, -2.55f), holoCenter + new Vector3(0f, -0.15f, 0f));
     }
-
 
     public void CloseTable()
     {
         IsOpen = false;
-        ShelterInteractable.IsReadingArchive = false;
-        holoTable.SetVisible(false);
-        polisher.HideCinematicLook();
-        if (Camera.main != null && Camera.main.TryGetComponent<ShelterCameraRig>(out var rig)) rig.ClearTableFocus();
+        openedFromFieldUnit = false;
+        if (holoTable != null) holoTable.SetVisible(false);
+        if (camRig != null) camRig.ClearTableFocus();
     }
 
     void Update()
     {
-        if (!IsOpen) return;
-        if (Input.GetKeyDown(KeyCode.Escape)) { CloseTable(); return; }
-        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) { selectedNode = (selectedNode + 1) % JanusHoloTable.Nodes.Length; holoTable.SelectNode(selectedNode); }
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) { selectedNode = (selectedNode - 1 + JanusHoloTable.Nodes.Length) % JanusHoloTable.Nodes.Length; holoTable.SelectNode(selectedNode); }
+        if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) { CloseTable(); return; }
+        if (hero == null || ShelterChestStation.IsOpen || WorkbenchBowModule.IsOpen || PolarTraderStation.IsOpen) return;
+
+        if (!IsOpen && 2.2f > Vector3.Distance(hero.position, transform.position) && Input.GetKeyDown(KeyCode.E))
+            OpenTable(false);
     }
+
     void OnGUI()
     {
+        if (Camera.main == null) return;
+        GUI.depth = -30;
+        if (cachedStyle == null)
+        {
+            cachedStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            cachedStyle.normal.textColor = Color.white;
+        }
+
+        if (!IsOpen && hero != null && 2.2f > Vector3.Distance(hero.position, transform.position))
+        {
+            Vector3 sp = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.45f);
+            if (sp.z > 0f)
+            {
+                Rect hr = new Rect(Mathf.Clamp(sp.x - 185f, 14f, Screen.width - 384f), Screen.height - sp.y - 16f, 370f, 28f);
+                GUI.color = new Color(0.10f, 0.36f, 0.56f, 0.96f); GUI.DrawTexture(hr, Texture2D.whiteTexture); GUI.color = Color.white;
+                if (GUI.Button(hr, "🌐 ТАКТИЧЕСКИЙ СТОЛ «ЯНУС» — КАРТА [E / КЛИК]", cachedStyle)) OpenTable(false);
+            }
+        }
+
         if (!IsOpen) return;
+        Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
 
-        GUI.depth = -10;
-        float sw = Screen.width, sh = Screen.height;
+        float w = 680f, h = 290f;
+        Rect win = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - h - 18f, w, h);
+        GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.94f); GUI.DrawTexture(win, Texture2D.whiteTexture); GUI.color = Color.white;
 
-        GUIStyle titleSt = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold };
-        titleSt.normal.textColor = Color.white;
-        GUIStyle textSt = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, wordWrap = true };
-        textSt.normal.textColor = new Color(0.84f, 0.94f, 1f);
+        string primeTag = openedFromFieldUnit
+            ? "ПОЛЕВОЙ ПУЛЬТ «ЯНУС-М1» (БЕТА-КОНТУР)"
+            : (JanusPrimeMainframeModule.IsPrimeOnline ? "МЕЙНФРЕЙМ «ЯНУС-ПРАЙМ» АКТИВЕН" : "ТАКТИЧЕСКИЙ СТОЛ «ЯНУС»");
+        GUI.Label(new Rect(win.x + 15, win.y + 6, w - 30, 22), $"🌐 {primeTag} — ВЫБОР СЕКТОРА ЭКСПЕДИЦИИ", cachedStyle);
 
-        DrawSolidBox(new Rect(14, 14, 275, 48), new Color(0.04f, 0.09f, 0.14f, 0.96f), new Color(0.18f, 0.72f, 0.92f));
-        GUI.Label(new Rect(24, 17, 255, 22), "AURORA SITE 7 // JANUS", titleSt);
-        GUI.Label(new Rect(24, 37, 255, 20), "КЛИКНИТЕ ПО МАЯКУ НА 3D-КАРТЕ", textSt);
-
-        var node = JanusHoloTable.Nodes[selectedNode];
-        float cardW = Mathf.Clamp(sw * 0.25f, 260f, 340f);
-        float cardX = sw - cardW - 14f;
-        float botH = 46f;
-        float cardH = Mathf.Max(290f, sh - 14f - botH - 12f);
-
-        DrawSolidBox(new Rect(cardX, 14, cardW, cardH), new Color(0.05f, 0.09f, 0.14f, 0.97f), new Color(0.22f, 0.55f, 0.72f));
-        titleSt.normal.textColor = new Color(1f, 0.68f, 0.16f);
-        GUI.Label(new Rect(cardX + 12, 20, cardW - 24, 24), $"◈ {node.Name}", titleSt);
-        GUI.Label(new Rect(cardX + 12, 44, cardW - 24, 20), $"{node.Coords} | ⏳ {node.StormWindow}", textSt);
-        GUI.Label(new Rect(cardX + 12, 66, cardW - 24, 54), node.Description, textSt);
-
-        float slotW = (cardW - 36f) / 4f;
-        string[] icons = { "⚙\nЛОМ", "🔋\nТОК", "🏹\nСХЕМА", "💊\nМЕД" };
-        for (int s = 0; 4 > s; s++)
+        for (int i = 0; 3 > i; i++)
         {
-            Rect sr = new Rect(cardX + 12 + s * (slotW + 4f), 126, slotW, 38);
-            DrawSolidBox(sr, new Color(0.10f, 0.22f, 0.30f, 0.98f), new Color(0.25f, 0.65f, 0.85f));
-            GUI.Label(sr, icons[s], new GUIStyle(textSt) { alignment = TextAnchor.MiddleCenter });
+            float y = win.y + 34f + i * 38f;
+            bool scanned = FrostpunkReconModule.SectorScanned[i];
+            GUI.color = selectedSector == i ? new Color(0.14f, 0.48f, 0.72f, 1f) : new Color(0.10f, 0.15f, 0.22f, 1f);
+            GUI.DrawTexture(new Rect(win.x + 20, y, w - 40, 32f), Texture2D.whiteTexture); GUI.color = Color.white;
+
+            string reconBadge = scanned ? "[РАЗВЕДАНО ✅]" : "[ТУМАН ВОЙНЫ ⬛]";
+            if (GUI.Button(new Rect(win.x + 20, y, w - 40, 32f), $"{sectorTitles[i]}  {reconBadge}", cachedStyle))
+            {
+                selectedSector = i;
+                if (holoTable != null) holoTable.SelectNode(i);
+            }
         }
 
-        GUI.Label(new Rect(cardX + 12, 170, cardW - 24, 18), "УРОВЕНЬ УГРОЗЫ:", textSt);
-        float barW = (cardW - 40f) / 5f;
-        for (int b = 0; 5 > b; b++)
+        Rect infoBox = new Rect(win.x + 20, win.y + 154f, w - 40, 72f);
+        GUI.Box(infoBox, "");
+        string hint = FrostpunkReconModule.SectorScanned[selectedSector]
+            ? "🔷 Голо-схема верхних ярусов загружена: патрули дронов, камеры и лазы (<=8 кг) отмечены!"
+            : "⬛ Разведданных нет: вылазка вслепую (отправьте Киру на разведку [M], чтобы открыть схему).";
+        GUI.Label(infoBox, $"Выбран: {sectorIds[selectedSector]}\n{hint}", cachedStyle);
+
+        if (GUI.Button(new Rect(win.x + 20, win.y + h - 46f, 340f, 34f), $"⚡ ВЫДВИНУТЬСЯ В РЕЙД ({sectorIds[selectedSector]})"))
         {
-            GUI.color = (node.DangerBars > b) ? new Color(1f, 0.26f, 0.12f, 1f) : new Color(0.15f, 0.20f, 0.26f, 1f);
-            GUI.DrawTexture(new Rect(cardX + 12 + b * (barW + 4f), 190, barW, 8), Texture2D.whiteTexture);
+            CloseTable();
+            SceneManager.LoadScene(sectorIds[selectedSector]);
         }
-        GUI.color = Color.white;
-
-        GUI.Label(new Rect(cardX + 12, 204, cardW - 24, 18), $"☢ {node.RadiationRisk}", textSt);
-        GUI.Label(new Rect(cardX + 12, 222, cardW - 24, 18), $"🌊 {node.PressureHazard}", textSt);
-
-        Rect launchBtn = new Rect(cardX + 12, 14 + cardH - 42f, cardW - 24, 34);
-        GUI.color = new Color(0.88f, 0.46f, 0.08f, 1f); GUI.DrawTexture(launchBtn, Texture2D.whiteTexture); GUI.color = Color.white;
-        if (GUI.Button(launchBtn, "⚡ НАЧАТЬ ВЫЛАЗКУ →", new GUIStyle(titleSt) { fontSize = 13, alignment = TextAnchor.MiddleCenter }))
-        { ExpeditionSectorProfile.SelectedNodeName = node.Name; CloseTable(); SceneManager.LoadScene(node.SceneName); }
-
-        float botY = sh - botH - 8f;
-        DrawSolidBox(new Rect(14, botY, sw - 28, botH), new Color(0.04f, 0.08f, 0.13f, 0.97f), new Color(0.18f, 0.45f, 0.62f));
-
-        // 4 карточки оперативников с портретами
-        float opW = 114f;
-        GUIStyle opSt = new GUIStyle(textSt) { fontSize = 10, alignment = TextAnchor.MiddleLeft };
-        for (int i = 0; CrewRosterState.Roster.Count > i; i++)
-        {
-            var op = CrewRosterState.Roster[i];
-            bool isSel = (i == CrewRosterState.ActiveIndex);
-            Rect or = new Rect(22 + i * (opW + 5f), botY + 5, opW, 36);
-            DrawSolidBox(or, isSel ? new Color(0.14f, 0.50f, 0.72f, 1f) : new Color(0.08f, 0.14f, 0.20f, 1f), isSel ? Color.cyan : Color.gray);
-
-            Texture2D av = OperativePortraitBank.GetPortrait(op.Id, op.SuitTint);
-            if (av != null) GUI.DrawTexture(new Rect(or.x + 3f, or.y + 3f, 30f, 30f), av);
-            if (GUI.Button(or, "", GUIStyle.none)) CrewRosterState.SelectOperative(i);
-            GUI.Label(new Rect(or.x + 36f, or.y + 2f, or.width - 38f, 32f), $"{op.DisplayName}\n{op.MaxWeight:F0}кг/{op.BagSlots}яч", opSt);
-        }
-
-        string[] tabs = { "INTEL", "MAP", "GEAR", "SQUAD" };
-        float tabW = 54f, tabsStart = Mathf.Max(505f, sw * 0.56f);
-        for (int t = 0; tabs.Length > t; t++)
-        {
-            Rect tr = new Rect(tabsStart + t * (tabW + 4f), botY + 7, tabW, 32);
-            GUI.color = (activeTab == t) ? new Color(0.16f, 0.68f, 0.90f, 1f) : new Color(0.09f, 0.18f, 0.26f, 1f);
-            GUI.DrawTexture(tr, Texture2D.whiteTexture); GUI.color = Color.white;
-            if (GUI.Button(tr, tabs[t], new GUIStyle(textSt) { alignment = TextAnchor.MiddleCenter })) activeTab = t;
-        }
-
-        GUI.Label(new Rect(sw - 205, botY + 4, 190, 38), "❄ -28°C | 32 km/h\n🕒 04:17 | [ESC] ВЫХОД", new GUIStyle(textSt) { alignment = TextAnchor.MiddleRight });
-    }
-
-    private void DrawSolidBox(Rect r, Color bg, Color border)
-    {
-        GUI.color = border; GUI.DrawTexture(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), Texture2D.whiteTexture);
-        GUI.color = bg; GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = Color.white;
+        if (GUI.Button(new Rect(win.x + w - 240f, win.y + h - 46f, 220f, 34f), "ОТОЙТИ ОТ ПУЛЬТА [ESC]"))
+            CloseTable();
     }
 }

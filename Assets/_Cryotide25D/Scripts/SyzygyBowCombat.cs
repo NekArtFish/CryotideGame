@@ -1,13 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// Модуль 2: Контроллер лука «Сизигия» — прицеливание на [ПКМ] (или HUD) и 3 типа наконечников [1/2/3].
+/// Модуль 2: Контроллер лука «Сизигия» — прицеливание на [ПКМ] (или HUD), 3D-оптика «Таласса» и 3 типа наконечников [1/2/3].
 /// </summary>
 [RequireComponent(typeof(BowAimVisualizer))]
 public class SyzygyBowCombat : MonoBehaviour
 {
     public Transform enemyTarget;
-    public float maxChargeTime = 1.3f;
+    public float maxChargeTime = 1.65f;
     public float slowMoScale = 0.25f;
     public int maxArrows = 5;
 
@@ -18,6 +18,7 @@ public class SyzygyBowCombat : MonoBehaviour
 
     private Camera cam;
     private BowAimVisualizer visualizer;
+    private ThalassaBowOpticsModule optics;
     private BowBallistics.TrajectoryResult lastTraj;
     private float chargeTimer;
     private bool isCharging;
@@ -33,11 +34,12 @@ public class SyzygyBowCombat : MonoBehaviour
 
     void Start()
     {
-        maxChargeTime = SyzygyBowState.GetChargeTime();
+        maxChargeTime = Mathf.Max(1.65f, SyzygyBowState.GetChargeTime());
         if (0 >= CurrentArrows) CurrentArrows = maxArrows;
         CurrentArrows = Mathf.Clamp(CurrentArrows, 0, maxArrows);
         cam = Camera.main;
         visualizer = GetComponent<BowAimVisualizer>();
+        optics = GetComponent<ThalassaBowOpticsModule>() ?? gameObject.AddComponent<ThalassaBowOpticsModule>();
     }
 
     public void NotifyArrowImpact(string msg) { LastShotMessage = msg; MessageTimer = 2.6f; }
@@ -73,7 +75,6 @@ public class SyzygyBowCombat : MonoBehaviour
 
         if (MessageTimer > 0f) MessageTimer -= Time.unscaledDeltaTime;
     }
-
     private bool CanFireCurrentKind()
     {
         if (0 >= CurrentArrows) { NotifyArrowImpact("⚠️ Колчан пуст (0/5)! Скрафтите стрелы на базе"); return false; }
@@ -84,7 +85,14 @@ public class SyzygyBowCombat : MonoBehaviour
         return true;
     }
 
-    private void CancelAiming() { visualizer.HideAim(); isCharging = false; Time.timeScale = 1f; Time.fixedDeltaTime = 0.02f; }
+    private void CancelAiming()
+    {
+        visualizer.HideAim();
+        if (optics != null) optics.HideOptics();
+        isCharging = false;
+        Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
+    }
 
     private void UpdateAim(float ratio)
     {
@@ -99,6 +107,7 @@ public class SyzygyBowCombat : MonoBehaviour
         Vector3 origin = new Vector3(transform.position.x + 0.45f * face, transform.position.y + 1.15f, transform.position.z);
         lastTraj = BowBallistics.CalculateTrajectory(origin, mouseW, cam);
         visualizer.DrawAim(lastTraj.Points, lastTraj.PointCount, ratio, lastTraj.HasAnyTarget);
+        if (optics != null) optics.UpdateOptics(origin, mouseW, ratio);
     }
 
     private void Fire(float ratio)
@@ -132,7 +141,6 @@ public class SyzygyBowCombat : MonoBehaviour
         string modeTag = BowModeToggled ? "🏹 ЛУК [ЛКМ] (ВКЛ)" : $"💧 СТРЕЛЫ: {CurrentArrows}/{maxArrows} [ПКМ]";
         if (GUI.Button(r, modeTag, st)) BowModeToggled = !BowModeToggled;
 
-        // Панель выбора 3 наконечников [1 / 2 / 3]
         GUIStyle tabSt = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         string[] names = { "[1] 💧 ГИДРО", $"[2] ⚡ ЭМИ ({SyzygyArrowTypes.EmpCharges})", $"[3] 🪝 ТРОС ({SyzygyArrowTypes.GrappleSpools})" };
         float tw = 86f;

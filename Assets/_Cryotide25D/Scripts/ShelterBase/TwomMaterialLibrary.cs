@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Реестр PBR-материалов 3D-разреза станции с процедурными текстурами, картами рельефа (Normal Map)
-/// и поддержкой 2.5D-панелей с вырезкой по альфе (Alpha Clipping).
+/// и авто-вырезкой белого фона / чёрных полос для 2.5D-спрайтов (Alpha Clipping).
 /// </summary>
 public class TwomMaterialLibrary
 {
@@ -54,14 +54,47 @@ public class TwomMaterialLibrary
         RadarGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.18f, 0.92f, 0.68f), 2.0f);
         MedGlow = JanusVisualPolisher.CreateGlowMat(new Color(0.95f, 0.22f, 0.22f), 2.0f);
     }
-    public Material CreateCutoutArtMaterial(Texture2D tex, Color tint)
+    public Material CreateCutoutArtMaterial(Texture2D src, Color tint)
     {
-        Material m = new Material(LitShader) { color = tint, mainTexture = tex };
+        Texture2D clean = StripLetterboxAndWhiteBg(src);
+        Material m = new Material(LitShader) { color = tint, mainTexture = clean };
         m.SetFloat("_AlphaClip", 1f);
-        m.SetFloat("_Cutoff", 0.35f);
+        m.SetFloat("_Cutoff", 0.42f);
         m.SetFloat("_Smoothness", 0.22f);
         m.EnableKeyword("_ALPHATEST_ON");
         return m;
+    }
+
+    private static Texture2D StripLetterboxAndWhiteBg(Texture2D src)
+    {
+        if (src == null || !src.isReadable) { if (src != null) src.wrapMode = TextureWrapMode.Clamp; return src; }
+        int w = src.width, h = src.height;
+        Color[] raw = src.GetPixels();
+        int yMin = 0, yMax = h - 1;
+        while (yMin < h / 4 && IsDarkRow(raw, w, yMin)) yMin++;
+        while (yMax > h * 3 / 4 && IsDarkRow(raw, w, yMax)) yMax--;
+
+        int newH = Mathf.Max(8, yMax - yMin + 1);
+        Texture2D dst = new Texture2D(w, newH, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        Color[] outPx = new Color[w * newH];
+        for (int y = 0; y < newH; y++)
+            for (int x = 0; x < w; x++)
+            {
+                Color c = raw[(y + yMin) * w + x];
+                float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                float sat = Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                bool isWhiteOrShadow = c.a < 0.2f || (lum > 0.70f && sat < 0.09f) || (y < newH * 0.175f && lum > 0.48f && sat < 0.08f);
+                outPx[y * w + x] = isWhiteOrShadow ? Color.clear : new Color(c.r, c.g, c.b, 1f);
+            }
+        dst.SetPixels(outPx); dst.Apply();
+        return dst;
+    }
+
+    private static bool IsDarkRow(Color[] px, int w, int y)
+    {
+        float sum = 0f;
+        for (int x = 0; x < w; x += 4) { Color c = px[y * w + x]; sum += (c.r + c.g + c.b) * 0.33f; }
+        return (sum / Mathf.Max(1, w / 4)) < 0.08f;
     }
 
     private Material MakePbr(Color col, float metallic, float smoothness, Texture2D mainTex, Texture2D bump, float bumpScale)
@@ -70,12 +103,7 @@ public class TwomMaterialLibrary
         if (mainTex != null) m.mainTexture = mainTex;
         m.SetFloat("_Metallic", metallic);
         m.SetFloat("_Smoothness", smoothness);
-        if (bump != null)
-        {
-            m.SetTexture("_BumpMap", bump);
-            m.SetFloat("_BumpScale", bumpScale);
-            m.EnableKeyword("_NORMALMAP");
-        }
+        if (bump != null) { m.SetTexture("_BumpMap", bump); m.SetFloat("_BumpScale", bumpScale); m.EnableKeyword("_NORMALMAP"); }
         return m;
     }
 
@@ -87,14 +115,9 @@ public class TwomMaterialLibrary
         for (int y = 0; y < sz; y++)
             for (int x = 0; x < sz; x++)
             {
-                float n = Mathf.PerlinNoise(x * 0.09f + seed, y * 0.09f + seed) * 0.65f
-                        + Mathf.PerlinNoise(x * 0.28f - seed, y * 0.28f - seed) * 0.35f;
+                float n = Mathf.PerlinNoise(x * 0.09f + seed, y * 0.09f + seed) * 0.65f + Mathf.PerlinNoise(x * 0.28f - seed, y * 0.28f - seed) * 0.35f;
                 Color c = Color.Lerp(cB, cA, n);
-                if (cornerAo)
-                {
-                    float edge = Mathf.Min(Mathf.Min(x, sz - 1 - x), Mathf.Min(y, sz - 1 - y)) / 18f;
-                    c *= Mathf.Lerp(0.48f, 1.0f, Mathf.Clamp01(edge));
-                }
+                if (cornerAo) { float edge = Mathf.Min(Mathf.Min(x, sz - 1 - x), Mathf.Min(y, sz - 1 - y)) / 18f; c *= Mathf.Lerp(0.48f, 1.0f, Mathf.Clamp01(edge)); }
                 px[y * sz + x] = c;
             }
         t.SetPixels(px); t.Apply();
@@ -108,9 +131,7 @@ public class TwomMaterialLibrary
         float[,] h = new float[sz, sz];
         for (int y = 0; y < sz; y++)
             for (int x = 0; x < sz; x++)
-                h[x, y] = Mathf.PerlinNoise(x * 0.14f + seed, y * 0.14f + seed) * 0.7f
-                        + Mathf.PerlinNoise(x * 0.42f - seed, y * 0.42f - seed) * 0.3f;
-
+                h[x, y] = Mathf.PerlinNoise(x * 0.14f + seed, y * 0.14f + seed) * 0.7f + Mathf.PerlinNoise(x * 0.42f - seed, y * 0.42f - seed) * 0.3f;
         Color[] px = new Color[sz * sz];
         for (int y = 0; y < sz; y++)
             for (int x = 0; x < sz; x++)

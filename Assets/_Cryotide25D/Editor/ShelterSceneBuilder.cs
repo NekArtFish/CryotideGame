@@ -7,8 +7,6 @@ public class ShelterSceneBuilder
     [MenuItem("Cryotide/1. Собрать Станции Базы (AURORA SITE 7)")]
     public static void BuildShelter()
     {
-        ConvertHospitalPackToUrp();
-
         GameObject kira = GameObject.Find("Kira_ScaleRef") ?? GameObject.Find("Kira_Scientist") ?? GameObject.Find("Kira_Shelter");
         if (kira == null)
         {
@@ -42,7 +40,6 @@ public class ShelterSceneBuilder
         ShelterLeftWingCutawayBuilder.BuildLeftHalfShowcase(bakedRoot.transform, steelMat, lit);
         TwomFloorAndStairBuilder.BuildAllFloorsAndStairs(bakedRoot.transform, ShelterLeftWingCutawayBuilder.SharedMaterials);
         SectorZeroRubbleBuilder.Build(bakedRoot.transform, steelMat, lit);
-        ReplaceUpperFloorsWithHospitalProps(bakedRoot.transform);
 
         Material chestMat = new Material(lit) { color = new Color(0.52f, 0.36f, 0.16f) };
         GameObject chest = CreateBox(shelter.transform, "Storage_Chest", new Vector3(2.2f, 0.45f, 0.75f), new Vector3(1.15f, 0.9f, 0.8f), chestMat);
@@ -70,83 +67,7 @@ public class ShelterSceneBuilder
 
         EditorSceneManager.MarkSceneDirty(shelter.scene);
         EditorSceneManager.SaveScene(shelter.scene);
-        Debug.Log("✅ База AURORA SITE 7 запечена с реальными 3D-префабами HospitalHorrorPack!");
-    }
-    private static void ConvertHospitalPackToUrp()
-    {
-        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-        if (urpLit == null) return;
-        foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/Dnk_Dev" }))
-        {
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-            if (mat != null && mat.shader != null && mat.shader.name == "Standard")
-            {
-                Texture mainTex = mat.GetTexture("_MainTex");
-                Texture bumpTex = mat.GetTexture("_BumpMap");
-                Color col = mat.color;
-                mat.shader = urpLit;
-                if (mainTex != null) mat.SetTexture("_BaseMap", mainTex);
-                if (bumpTex != null) { mat.SetTexture("_BumpMap", bumpTex); mat.EnableKeyword("_NORMALMAP"); }
-                mat.SetColor("_BaseColor", col);
-                EditorUtility.SetDirty(mat);
-            }
-        }
-    }
-
-    private static void ReplaceUpperFloorsWithHospitalProps(Transform root)
-    {
-        GameObject bedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Bed_01.prefab");
-        GameObject beddingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_BedBedding.prefab");
-        GameObject medBoxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Med_box_01.prefab");
-        GameObject lampPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Lamp.prefab");
-        GameObject doorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Door_01.prefab");
-
-        string[] hideNames = { "WallCot_", "Upper_MedCot", "Upper_MedCabinet", "Upper_MedCross", "Bunk_FrontBed", "Bunk_LampHood", "Trader_LampHood", "Upper_RadioLampHood", "Airlock_HeavyDoor" };
-        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-            foreach (string h in hideNames)
-                if (t.name.StartsWith(h)) { t.gameObject.SetActive(false); break; }
-
-        if (bedPrefab != null)
-        {
-            SpawnBedSet(root, bedPrefab, beddingPrefab, "RealBed_Boiler", new Vector3(-11.6f, 0.0f, 1.15f), 90f);
-            SpawnBedSet(root, bedPrefab, beddingPrefab, "RealBed_BunkFront", new Vector3(-1.85f, 0.0f, 0.72f), 90f);
-            SpawnBedSet(root, bedPrefab, beddingPrefab, "RealBed_UpperMed", new Vector3(-6.4f, 4.0f, 1.15f), 90f);
-        }
-        if (medBoxPrefab != null) SpawnProp(root, medBoxPrefab, "RealMedBox_Upper", new Vector3(-6.6f, 5.45f, 1.66f), Quaternion.Euler(0f, 180f, 0f), 1.15f);
-        if (lampPrefab != null)
-        {
-            SpawnProp(root, lampPrefab, "RealLamp_Bunk", new Vector3(-3.9f, 3.65f, 1.25f), Quaternion.identity, 1.0f);
-            SpawnProp(root, lampPrefab, "RealLamp_Trader", new Vector3(12.2f, 3.65f, 1.25f), Quaternion.identity, 1.0f);
-            SpawnProp(root, lampPrefab, "RealLamp_Radio", new Vector3(-11.4f, 7.65f, 1.25f), Quaternion.identity, 1.0f);
-        }
-        if (doorPrefab != null) SpawnProp(root, doorPrefab, "RealDoor_Airlock", new Vector3(13.8f, 4.0f, 1.48f), Quaternion.identity, 1.0f);
-    }
-
-    private static void SpawnBedSet(Transform root, GameObject bed, GameObject bedding, string name, Vector3 pos, float yaw)
-    {
-        GameObject b = SpawnProp(root, bed, name, pos, Quaternion.Euler(0f, yaw, 0f), 1.0f);
-        if (b != null && bedding != null)
-        {
-            GameObject bd = (GameObject)PrefabUtility.InstantiatePrefab(bedding);
-            bd.name = name + "_Bedding"; bd.transform.SetParent(b.transform, false);
-            bd.transform.localPosition = Vector3.zero; bd.transform.localRotation = Quaternion.identity;
-        }
-    }
-
-    private static GameObject SpawnProp(Transform root, GameObject prefab, string name, Vector3 pos, Quaternion rot, float scale)
-    {
-        GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-        go.name = name; go.transform.SetParent(root, true); go.transform.rotation = rot; go.transform.localScale = Vector3.one * scale;
-        foreach (var col in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(col);
-        go.transform.position = pos;
-        var rends = go.GetComponentsInChildren<Renderer>();
-        if (rends.Length > 0)
-        {
-            Bounds b = rends[0].bounds;
-            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
-            go.transform.position += new Vector3(0f, pos.y - b.min.y, 0f);
-        }
-        return go;
+        Debug.Log("✅ База AURORA SITE 7 запечена в едином авторском стиле!");
     }
 
     private static GameObject SpawnAnimatedKira()
